@@ -9,7 +9,7 @@ FGDb status terms are `exists`, `partial`, `planned` or `missing`. Rebuild is a 
 
 | Package group | Files / Go / tests | User-facing feature or group | FGDb status | Parity reference | Disposition |
 | --- | ---: | --- | --- | --- | --- |
-| `utilccl` | 12 / 8 / 4 | Enterprise license checks (not planned) | missing | [enterprise parity register](delivery/enterprise-parity.md) | moves to quarantine in PQ; no FGDb replacement (license keys and enforcer are not planned; unimplemented features return SQLSTATE `0A000`) |
+| `utilccl` | 12 / 8 / 4 | Enterprise license checks (not planned) | missing | [enterprise parity register](delivery/enterprise-parity.md) | moves to quarantine in PQ; no FGDb replacement (license keys and enforcer are not planned; under the PAR-300 target error contract, unimplemented features will return SQLSTATE `0A000`; existing CCL-gated paths retain legacy `XXC01` until feature-specific FGDb behavior lands; see [OSS capabilities](oss-capabilities.md)) |
 | `auditloggingccl` | 4 / 3 / 2 | Role-based SQL audit | exists | [S-AUDIT](delivery/comparison-log.json) | moves to quarantine in PQ; FGDb replacement |
 | `pgcryptoccl` | 12 / 10 / 5 | pgcrypto cipher builtins | partial | [enterprise parity register](delivery/enterprise-parity.md) | moves to quarantine in PQ; FGDb replacement |
 | `plpgsqlccl` | 2 / 1 / 0 | PL/pgSQL | planned | [SQL-COMPAT](delivery/comparison-log.json) | moves to quarantine in PQ; FGDb replacement |
