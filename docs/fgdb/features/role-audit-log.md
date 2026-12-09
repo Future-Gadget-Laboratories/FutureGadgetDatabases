@@ -124,7 +124,7 @@ setting with fallback precedence was not used.
 | [Structured sensitive-access event with the matched role and existing SQL fields](../spec/PAR-210-role-audit-log.md#events-and-scope) | [`BuildAuditEvent`](../../../pkg/sql/auditlogging/auditevents/role_based_audit_event.go#L28), [`RoleBasedAuditEvent.LoggingChannel`](../../../pkg/util/log/eventpb/eventlog_channels_generated.go#L62), [`planner.logEventsOnlyExternally`](../../../pkg/sql/exec_log.go#L525) | [`integration_test.go` `TestRoleAuditEvents`, `enabled role event`](../../../pkg/fgdb/auditlog/integration_test.go#L65) captures the type, channel, user, role, and statement. Sink redaction and absence from `system.eventlog` have no dedicated assertions. |
 | [Internal executor and reserved-user exclusions; table and admin audit remain independent](../spec/PAR-210-role-audit-log.md#events-and-scope) | [`planner.shouldNotRoleBasedAudit`](../../../pkg/sql/audit_logging.go#L151), [`planner.maybeAuditSensitiveTableAccessEvent`](../../../pkg/sql/audit_logging.go#L26), [admin audit path](../../../pkg/sql/exec_log.go#L290) | These are inherited OSS paths. The PAR-210 targets have no dedicated assertions for them. |
 | [FGDb names and existing filters, event format, and storage](../spec/PAR-210-role-audit-log.md#events-and-scope) | [Setting registrations](../../../pkg/fgdb/auditlog/auditlog.go#L37), [`parseStatementFilter`](../../../pkg/sql/auditlogging/parser.go#L116), [`planner.logEventsOnlyExternally`](../../../pkg/sql/exec_log.go#L525) | [`auditlog_test.go` `TestSettingNamesAndDefaults`](../../../pkg/fgdb/auditlog/auditlog_test.go#L40) asserts the FGDb names and [`TestValidation`](../../../pkg/fgdb/auditlog/auditlog_test.go#L68) checks accepted and rejected filters. Audit storage has no dedicated test. |
-| [Upstream names are aliases of the fgdb settings and share one value](../spec/PAR-210-role-audit-log.md#settings-and-gate) | [`userAudit` and `reducedConfig` `WithRetiredName`](../../../pkg/fgdb/auditlog/auditlog.go#L52), [`settings.WithRetiredName`](../../../pkg/settings/options.go#L49), [`settings.NameToKey`](../../../pkg/settings/registry.go#L377) | [`TestUpstreamNamesShareOneValue`](../../../pkg/fgdb/auditlog/auditlog_test.go#L252); [`fgdb_audit` `SET`/`SHOW` of `sql.log.user_audit` and the reduced-config alias](../../../pkg/sql/logictest/testdata/logic_test/fgdb_audit#L82); [`TestUpstreamAuditAlias`](../../../pkg/fgdb/auditlog/integration_test.go#L83) compares `SHOW` of both names. |
+| [Upstream names are aliases of the fgdb settings and share one value](../spec/PAR-210-role-audit-log.md#settings-and-gate) | [`userAudit` and `reducedConfig` `WithRetiredName`](../../../pkg/fgdb/auditlog/auditlog.go#L52), [`settings.WithRetiredName`](../../../pkg/settings/options.go#L49), [`settings.NameToKey`](../../../pkg/settings/registry.go#L378) | [`TestUpstreamNamesShareOneValue`](../../../pkg/fgdb/auditlog/auditlog_test.go#L252); [`fgdb_audit` `SET`/`SHOW` of `sql.log.user_audit` and the reduced-config alias](../../../pkg/sql/logictest/testdata/logic_test/fgdb_audit#L82); [`TestUpstreamAuditAlias`](../../../pkg/fgdb/auditlog/integration_test.go#L83) compares `SHOW` of both names. |
 | [Validation parity for the upstream configuration name](../spec/PAR-210-role-audit-log.md#settings-and-gate) | [`parseUserAuditConfig`](../../../pkg/fgdb/auditlog/auditlog.go#L115) | [`TestUpstreamNameValidationParity`](../../../pkg/fgdb/auditlog/auditlog_test.go#L283); [`fgdb_audit` parse error and both limit errors on `sql.log.user_audit`](../../../pkg/sql/logictest/testdata/logic_test/fgdb_audit#L73). |
 | [Gate off and gate on when rules are set through the upstream name](../spec/PAR-210-role-audit-log.md#settings-and-gate) | [`UserAuditEnabled` hook](../../../pkg/fgdb/auditlog/auditlog.go#L75) | [`TestUpstreamAuditAlias`, `gate off` and `gate on`](../../../pkg/fgdb/auditlog/integration_test.go#L93); [`fgdb_audit` `SELECT 210` after `sql.log.user_audit`](../../../pkg/sql/logictest/testdata/logic_test/fgdb_audit#L135). |
 | [Reduced configuration through the upstream boolean name](../spec/PAR-210-role-audit-log.md#matching-and-updates) | [`reducedConfig` alias](../../../pkg/fgdb/auditlog/auditlog.go#L67), [`UserAuditReducedConfigEnabled` hook](../../../pkg/fgdb/auditlog/auditlog.go#L78) | [`TestUpstreamAuditAlias`](../../../pkg/fgdb/auditlog/integration_test.go#L100) enables `sql.log.user_audit.reduced_config.enabled` and [`checkReducedAuditConfigCachesPerSession`](../../../pkg/fgdb/auditlog/integration_test.go#L248) checks the cache. |
@@ -188,21 +188,28 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   those settings. `SHOW CLUSTER SETTINGS` lists the `fgdb.` name. `SET` or
   `SHOW` of an alias notices that name. The feature supports only the `ALL`
   and `NONE` filters.
-- Any process that links both the FGDb registration and the upstream-name
-  registration panics at init. `pkg/server/server_sql.go` blank-imports
+- Known limitation: init panic in targets that link both registrations. The
+  upstream-name aliases were approved by Vincent on 2026-12-02. Any process
+  that links both the FGDb registration and the upstream-name registration
+  panics at init. `pkg/server/server_sql.go` blank-imports
   `pkg/fgdb/auditlog`, which registers `sql.log.user_audit` and
   `sql.log.user_audit.reduced_config.enabled` as non-preferred aliases.
   `pkg/ccl/auditloggingccl/audit_log_config.go` registers those same names
   with `settings.RegisterStringSetting`. That was checked by path search
   only; the `pkg/ccl` implementation was not read. `//pkg/ccl` lists
   `//pkg/ccl/auditloggingccl`, and `pkg/ccl/ccl_init.go` blank-imports it.
+  The reviewer did not check these `pkg/ccl` statements, because
+  `pkg/ccl` is outside the cleanroom boundary. Outside `pkg/ccl`,
+  `docs/generated/settings/settings.html` lists `sql.log.user_audit` and
+  `sql.log.user_audit.reduced_config.enabled`, generated by
+  `//pkg/cmd/cockroach-short`, which links `//pkg/ccl`.
   The second registration panics in `checkNameFound`
-  (`pkg/settings/registry.go`). OWNER DECISION PENDING (Vincent). The
-  targets below fail at init until an owner chooses one of: (a) FGDb stops
-  building those targets, (b) the alias is registered conditionally, or the
-  `pkg/ccl`-side registration is removed by a separate Enterprise-free
-  change, or (c) keep the `fgdb.` names only.
-  Verified affected targets:
+  (`pkg/settings/registry.go`). The targets below fail at init. Options for
+  removing the panic: (a) FGDb stops building those targets, (b) the alias
+  is registered conditionally, or the `pkg/ccl`-side registration is
+  removed by a separate Enterprise-free change, or (c) drop the aliases and
+  keep the `fgdb.` names only, which would reverse the approved alias.
+  Verified affected targets (BUILD files outside `pkg/ccl`):
   - `//pkg/cmd/cockroach` (imports `//pkg/ccl` and `//pkg/cli`; `//pkg/cli`
     depends on `//pkg/server`)
   - `//pkg/cmd/cockroach-short` (same `//pkg/ccl` and `//pkg/cli` imports)
@@ -217,9 +224,9 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   - `//pkg/sql/logictest/tests/cockroach-go-testserver-upgrade-to-master:cockroach-go-testserver-upgrade-to-master_test`
     (data dependency on `//pkg/cmd/cockroach-short`, which
     `pkg/sql/logictest/logic.go` starts)
-  - `//pkg/ccl/auditloggingccl:auditloggingccl_test` (embeds the registering
-    library; its BUILD deps include `//pkg/server`)
   These test binaries depend on both `//pkg/ccl` and `//pkg/server`:
+  - `//pkg/bench:bench_test` (`//pkg/bench` imports `pkg/ccl` in
+    `foreachdb.go`; `main_test.go` imports `pkg/server`)
   - `//pkg/configprofiles:configprofiles_test`
   - `//pkg/internal/sqlsmith:sqlsmith_test`
   - `//pkg/jobs/jobsprofiler:jobsprofiler_test`
@@ -233,10 +240,14 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   - `//pkg/sql/schemachanger/scplan:scplan_test`
   - `//pkg/sql/tests:tests_test`
   - `//pkg/util/tracing:tracing_test`
-  Not verified: targets that depend on a `//pkg/ccl/...` subpackage other
-  than the `//pkg/ccl` aggregator, and any consumer of `//pkg/bench`
-  (`//pkg/bench` depends on `//pkg/ccl` and does not depend on
-  `//pkg/server`). No transitive Bazel query was run.
+  Not verified by the reviewer: `//pkg/ccl/auditloggingccl:auditloggingccl_test`
+  (builder reports that it embeds the registering library and that its BUILD
+  deps include `//pkg/server`; this needs reading `pkg/ccl`). Not verified:
+  targets that depend on a `//pkg/ccl/...` subpackage other than the
+  `//pkg/ccl` aggregator, and other consumers of `//pkg/bench` such as
+  `//pkg/bench/cmd/pgbenchsetup` (its `//pkg/server` dependency was not
+  checked). No Bazel query was run. The BUILD-file scan for direct
+  `//pkg/ccl` dependencies was a text scan outside `pkg/ccl`.
 - The shipped `cockroach-oss` binary (`//pkg/cmd/cockroach-oss`), the
   auditlog unit tests (`//pkg/fgdb/auditlog:auditlog_test`), and the
   `fgdb_audit` logic test
@@ -244,7 +255,12 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   `pkg/cmd/cockroach-oss/BUILD.bazel` disallows imports under `pkg/ccl`, and
   `pkg/cmd/cockroach-oss/main.go` imports `pkg/cli` without `pkg/ccl`. The
   two tests depend on `//pkg/server` and do not depend on `//pkg/ccl`, so
-  they register each name once.
+  they register each name once. A text scan of the BUILD files outside
+  `pkg/ccl` found no `//pkg/ccl` dependency in the transitive dependency
+  closure of `//pkg/fgdb/auditlog:auditlog_test`,
+  `//pkg/sql/logictest/tests/local:local_test`, or
+  `//pkg/cmd/cockroach-oss:cockroach-oss_lib`. The only `//pkg/ccl` mention
+  reached was a `__subpackages__` visibility entry on a test-data filegroup.
 - Events use the OSS structured format and redaction behavior, with delivery
   through the existing log sinks. This feature adds no persistent audit store.
 - Table-access audit and admin audit use their existing controls. The feature
@@ -263,4 +279,5 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   `go vet` did not run the tests because generated sources are absent.
 - 2026-12-09. Documented the init panic for every verified target that links
   both the `pkg/ccl` upstream-name registration and the `pkg/server` FGDb
-  registration. OWNER DECISION PENDING (Vincent).
+  registration, as a known limitation. The alias itself remains approved
+  (2026-12-02).
