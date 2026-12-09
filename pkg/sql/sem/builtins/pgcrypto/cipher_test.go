@@ -300,6 +300,7 @@ func TestParseCipherType(t *testing.T) {
 		"FOO",
 		"Aes/Pad:Zero",
 		"aes/pad:zero",
+		"aes/pad:p\u212acs", // the Kelvin sign is not ASCII k
 		"aes-",
 		"aes-cfb",
 		"aes-cbc-x",

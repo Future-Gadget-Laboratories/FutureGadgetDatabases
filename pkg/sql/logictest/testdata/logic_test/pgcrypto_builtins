@@ -412,7 +412,7 @@ SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes') = encrypt('abc'::BYTES, 'key':
 ----
 true
 
-# PostgreSQL 16.15 success capture, 2026-12-09. Plaintext is 31 bytes.
+# PostgreSQL 16.15 success capture, 2026-12-09. Plaintext is 28 bytes.
 skipif config 3node-tenant-default-configs
 query T
 SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, ''::BYTES, 'aes'), 'hex')

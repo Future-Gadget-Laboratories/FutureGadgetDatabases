@@ -55,7 +55,7 @@ type cipherSpec struct {
 // parseCipherType parses a cipher type string. "aes" alone means aes-cbc with
 // PKCS#7 padding.
 func parseCipherType(cipherType string) (cipherSpec, error) {
-	folded := strings.ToLower(cipherType)
+	folded := asciiLower(cipherType)
 	base, padding, hasPadding := strings.Cut(folded, "/")
 	algorithm, mode, hasMode := strings.Cut(base, "-")
 	if !acceptedAlgorithm(algorithm) || !acceptedMode(mode, hasMode) || !acceptedPadding(padding, hasPadding) {
@@ -290,4 +290,15 @@ func encryptionFailedError(builtin string) error {
 // decryptionFailedError is the SQLSTATE 39000 decrypt or decrypt_iv failure.
 func decryptionFailedError(builtin string) error {
 	return pgerror.Newf(pgcode.ExternalRoutineInvocationException, decryptFailedFmt, builtin)
+}
+
+// asciiLower folds only A-Z. Unicode folding would also map the Kelvin sign
+// to k, which the PostgreSQL name match does not do.
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
