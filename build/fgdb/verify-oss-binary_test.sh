@@ -14,12 +14,11 @@ mkdir -p "$(dirname "$ui_bundle")"
 echo 'clean OSS UI' >"$ui_bundle"
 cat >"${tmp}/binary" <<'EOF'
 #!/usr/bin/env bash
-cat <<'VERSION'
-Build Tag: v23.2.15
-Distribution: OSS
-Build Type: release
-Go Version: go1.21.12
-VERSION
+printf '%s\n' 'Build Tag: v23.2.15'
+if [[ "${OMIT_DISTRIBUTION:-0}" != 1 ]]; then
+  printf 'Distribution: %s\n' "${DISTRIBUTION-OSS}"
+fi
+printf '%s\n' 'Build Type: release' 'Go Version: go1.21.12'
 EOF
 chmod +x "${tmp}/binary"
 
@@ -89,6 +88,33 @@ EOF
 chmod +x "${tmp}/bin/strings"
 PATH="${tmp}/bin:${PATH}" "$script" "${tmp}/binary" >"${tmp}/out"
 grep -q 'CCL-free checks passed' "${tmp}/out"
+
+for distribution in FGDb OSS; do
+  DISTRIBUTION=$distribution PATH="${tmp}/bin:${PATH}" "$script" "${tmp}/binary" >"${tmp}/out"
+  grep -q 'CCL-free checks passed' "${tmp}/out"
+  DISTRIBUTION=$distribution PATH="${tmp}/bin:${PATH}" "$script" --expect-distribution "$distribution" "${tmp}/binary" >"${tmp}/out"
+  grep -q 'CCL-free checks passed' "${tmp}/out"
+done
+
+if OMIT_DISTRIBUTION=1 PATH="${tmp}/bin:${PATH}" "$script" "${tmp}/binary" >"${tmp}/out" 2>"${tmp}/err"; then
+  echo "verify-oss-binary accepted a missing Distribution line" >&2
+  exit 1
+fi
+grep -q 'expected exactly one Distribution line' "${tmp}/err"
+
+for distribution in '' FGDbX OSS-ish CCL; do
+  if DISTRIBUTION=$distribution PATH="${tmp}/bin:${PATH}" "$script" "${tmp}/binary" >"${tmp}/out" 2>"${tmp}/err"; then
+    echo "verify-oss-binary accepted malformed Distribution: $distribution" >&2
+    exit 1
+  fi
+  grep -q 'Distribution must be FGDb or OSS' "${tmp}/err"
+done
+
+if DISTRIBUTION=OSS PATH="${tmp}/bin:${PATH}" "$script" --expect-distribution FGDb "${tmp}/binary" >"${tmp}/out" 2>"${tmp}/err"; then
+  echo "verify-oss-binary accepted an expected Distribution mismatch" >&2
+  exit 1
+fi
+grep -q 'Distribution must be FGDb' "${tmp}/err"
 
 # Both protobuf markers must fail in binary strings and in the uncompressed
 # UI, since the embedded assets in the binary may be compressed.

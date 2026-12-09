@@ -117,8 +117,20 @@ func (c *Cluster) Init(ctx context.Context) error {
 	return nil
 }
 
-// Version runs `version` on the cluster binary and checks Distribution: OSS.
+// Version runs `version` on the binary and checks its supported fields.
 func Version(ctx context.Context, binary, expectGo string) error {
+	return verifyVersion(ctx, binary, expectGo, "")
+}
+
+// RequireDistribution checks the version output and requires the given distribution.
+func RequireDistribution(ctx context.Context, binary, expectGo, want string) error {
+	if !supportedDistribution(want) {
+		return fmt.Errorf("unsupported expected distribution %q", want)
+	}
+	return verifyVersion(ctx, binary, expectGo, want)
+}
+
+func verifyVersion(ctx context.Context, binary, expectGo, wantDistribution string) error {
 	cmd := exec.CommandContext(ctx, binary, "version")
 	env, err := ProcessEnv(binary)
 	if err != nil {
@@ -130,13 +142,41 @@ func Version(ctx context.Context, binary, expectGo string) error {
 		return fmt.Errorf("version: %w\n%s", err, trimOutput(string(out)))
 	}
 	text := string(out)
-	if !hasField(text, "Distribution:", "OSS") {
-		return fmt.Errorf("version did not report Distribution: OSS\n%s", text)
+	distribution, ok := parseDistribution(text)
+	if !ok {
+		return fmt.Errorf("version did not report Distribution: FGDb or OSS\n%s", text)
+	}
+	if wantDistribution != "" && distribution != wantDistribution {
+		return fmt.Errorf("version reported Distribution: %s, expected %s\n%s", distribution, wantDistribution, text)
 	}
 	if expectGo != "" && !strings.Contains(text, expectGo) {
 		return fmt.Errorf("version did not report %s\n%s", expectGo, text)
 	}
 	return nil
+}
+
+func parseDistribution(text string) (string, bool) {
+	var distribution string
+	found := false
+	for _, line := range strings.Split(text, "\n") {
+		label, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || label != "Distribution" {
+			continue
+		}
+		if found {
+			return "", false
+		}
+		found = true
+		distribution = strings.TrimSpace(value)
+	}
+	if !found || !supportedDistribution(distribution) {
+		return "", false
+	}
+	return distribution, true
+}
+
+func supportedDistribution(distribution string) bool {
+	return distribution == "FGDb" || distribution == "OSS"
 }
 
 func hasField(text, label, want string) bool {
