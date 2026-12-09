@@ -188,11 +188,63 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   those settings. `SHOW CLUSTER SETTINGS` lists the `fgdb.` name. `SET` or
   `SHOW` of an alias notices that name. The feature supports only the `ALL`
   and `NONE` filters.
-- `pkg/cmd/cockroach-oss/BUILD.bazel` disallows imports under `pkg/ccl`, and
-  the alias registration is linked through `pkg/cli` and `pkg/server`. The
-  shipped binary therefore does not register these names twice. The non-shipped
-  `pkg/cmd/cockroach` target depends on `//pkg/ccl`. A second registration of
-  the same name panics at startup. That tree was not read for this change.
+- Any process that links both the FGDb registration and the upstream-name
+  registration panics at init. `pkg/server/server_sql.go` blank-imports
+  `pkg/fgdb/auditlog`, which registers `sql.log.user_audit` and
+  `sql.log.user_audit.reduced_config.enabled` as non-preferred aliases.
+  `pkg/ccl/auditloggingccl/audit_log_config.go` registers those same names
+  with `settings.RegisterStringSetting`. That was checked by path search
+  only; the `pkg/ccl` implementation was not read. `//pkg/ccl` lists
+  `//pkg/ccl/auditloggingccl`, and `pkg/ccl/ccl_init.go` blank-imports it.
+  The second registration panics in `checkNameFound`
+  (`pkg/settings/registry.go`). OWNER DECISION PENDING (Vincent). The
+  targets below fail at init until an owner chooses one of: (a) FGDb stops
+  building those targets, (b) the alias is registered conditionally, or the
+  `pkg/ccl`-side registration is removed by a separate Enterprise-free
+  change, or (c) keep the `fgdb.` names only.
+  Verified affected targets:
+  - `//pkg/cmd/cockroach` (imports `//pkg/ccl` and `//pkg/cli`; `//pkg/cli`
+    depends on `//pkg/server`)
+  - `//pkg/cmd/cockroach-short` (same `//pkg/ccl` and `//pkg/cli` imports)
+  - `//pkg/settings/lint:lint_test` (deps include `//pkg/ccl` and `//pkg/server`)
+  - `//docs/generated/settings:settings`
+  - `//docs/generated/settings:settings_for_tenants` (both settings genrules
+    execute `//pkg/cmd/cockroach-short` `gen settings-list`;
+    `pkg/gen/BUILD.bazel` and `pkg/cmd/gen*` define no settings-list genrule,
+    and `pkg/gen/docs.bzl` only names these generated files)
+  - `//docs/generated/metrics:metrics` (executes `//pkg/cmd/cockroach-short`
+    `gen metric-list`; verified, and it is not a settings-list genrule)
+  - `//pkg/sql/logictest/tests/cockroach-go-testserver-upgrade-to-master:cockroach-go-testserver-upgrade-to-master_test`
+    (data dependency on `//pkg/cmd/cockroach-short`, which
+    `pkg/sql/logictest/logic.go` starts)
+  - `//pkg/ccl/auditloggingccl:auditloggingccl_test` (embeds the registering
+    library; its BUILD deps include `//pkg/server`)
+  These test binaries depend on both `//pkg/ccl` and `//pkg/server`:
+  - `//pkg/configprofiles:configprofiles_test`
+  - `//pkg/internal/sqlsmith:sqlsmith_test`
+  - `//pkg/jobs/jobsprofiler:jobsprofiler_test`
+  - `//pkg/kv/kvserver:kvserver_test`
+  - `//pkg/sql:sql_test`
+  - `//pkg/sql/catalog/redact:redact_test`
+  - `//pkg/sql/colenc:colenc_test`
+  - `//pkg/sql/importer:importer_test`
+  - `//pkg/sql/randgen:randgen_test`
+  - `//pkg/sql/schemachanger/scbuild:scbuild_test`
+  - `//pkg/sql/schemachanger/scplan:scplan_test`
+  - `//pkg/sql/tests:tests_test`
+  - `//pkg/util/tracing:tracing_test`
+  Not verified: targets that depend on a `//pkg/ccl/...` subpackage other
+  than the `//pkg/ccl` aggregator, and any consumer of `//pkg/bench`
+  (`//pkg/bench` depends on `//pkg/ccl` and does not depend on
+  `//pkg/server`). No transitive Bazel query was run.
+- The shipped `cockroach-oss` binary (`//pkg/cmd/cockroach-oss`), the
+  auditlog unit tests (`//pkg/fgdb/auditlog:auditlog_test`), and the
+  `fgdb_audit` logic test
+  (`//pkg/sql/logictest/tests/local:local_test`) are unaffected.
+  `pkg/cmd/cockroach-oss/BUILD.bazel` disallows imports under `pkg/ccl`, and
+  `pkg/cmd/cockroach-oss/main.go` imports `pkg/cli` without `pkg/ccl`. The
+  two tests depend on `//pkg/server` and do not depend on `//pkg/ccl`, so
+  they register each name once.
 - Events use the OSS structured format and redaction behavior, with delivery
   through the existing log sinks. This feature adds no persistent audit store.
 - Table-access audit and admin audit use their existing controls. The feature
@@ -209,3 +261,6 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   `sql.log.user_audit.reduced_config.enabled` as aliases of the `fgdb.`
   settings, as approved on 2026-12-02. Local `gofmt` was clean. `go test` and
   `go vet` did not run the tests because generated sources are absent.
+- 2026-12-09. Documented the init panic for every verified target that links
+  both the `pkg/ccl` upstream-name registration and the `pkg/server` FGDb
+  registration. OWNER DECISION PENDING (Vincent).

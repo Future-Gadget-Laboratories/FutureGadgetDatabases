@@ -173,17 +173,63 @@ and `go vet` stopped on missing generated sources (`pkg/blobs/blobspb`). `gofmt
   `pkg/sql/show_cluster_setting.go`, `pkg/server/server_sql.go`, and `pkg/fgdb/gate`.
 - FGDb gate context: [PAR-001](PAR-001-gate-contract.md) and
   [PAR-005](PAR-005-pgcrypto.md). Default-off preserves the existing SQL audit path.
-- Shipped binary: `pkg/cmd/cockroach-oss/BUILD.bazel` disallows imports under
-  `pkg/ccl`. `pkg/cmd/cockroach-oss/main.go` imports `pkg/cli`, and `pkg/cli`
-  imports `pkg/server`, which imports `pkg/fgdb/auditlog`. The alias registration
-  therefore runs in `cockroach-oss` without linking `pkg/ccl`. The targeted
-  tests `//pkg/fgdb/auditlog:auditlog_test` and
-  `//pkg/sql/logictest/tests/local:local_test` do not depend on `//pkg/ccl`.
-  There is no second registration of these names in the shipped binary or in
-  those tests. This was checked from those BUILD and Go files. `pkg/ccl` was
-  not read. The non-shipped `pkg/cmd/cockroach` target does depend on `//pkg/ccl`.
-  A process that registers the same name twice panics at startup. That
-  collision was not checked inside `pkg/ccl`.
+- Shipped binary and targeted tests are unaffected. `pkg/cmd/cockroach-oss/BUILD.bazel`
+  disallows imports under `pkg/ccl`. `pkg/cmd/cockroach-oss/main.go` imports
+  `pkg/cli`, and `pkg/cli` imports `pkg/server`, which blank-imports
+  `pkg/fgdb/auditlog`. The alias registration therefore runs in
+  `//pkg/cmd/cockroach-oss` without linking `pkg/ccl`.
+  `//pkg/fgdb/auditlog:auditlog_test` and
+  `//pkg/sql/logictest/tests/local:local_test` (the `fgdb_audit` logic test)
+  depend on `//pkg/server` and do not depend on `//pkg/ccl`. Those three
+  register each name once. This was checked from those BUILD and Go files.
+- Any other process that also links the upstream-name registration panics at
+  init. Path search, without reading `pkg/ccl` implementation, found
+  `sql.log.user_audit` and `settings.RegisterStringSetting` in
+  `pkg/ccl/auditloggingccl/audit_log_config.go`. `//pkg/ccl` lists
+  `//pkg/ccl/auditloggingccl`, and `pkg/ccl/ccl_init.go` blank-imports it.
+  The FGDb side registers the same `sql.log.user_audit` and
+  `sql.log.user_audit.reduced_config.enabled` names as aliases. The second
+  registration panics in `checkNameFound` (`pkg/settings/registry.go`).
+  OWNER DECISION PENDING (Vincent). The verified targets below fail at init
+  until an owner chooses one of: (a) FGDb stops building those targets,
+  (b) the alias is registered conditionally, or the `pkg/ccl`-side
+  registration is removed by a separate Enterprise-free change, or (c) keep
+  the `fgdb.` names only.
+  Verified affected targets:
+  - `//pkg/cmd/cockroach` (imports `//pkg/ccl` and `//pkg/cli`; `//pkg/cli`
+    depends on `//pkg/server`)
+  - `//pkg/cmd/cockroach-short` (same `//pkg/ccl` and `//pkg/cli` imports)
+  - `//pkg/settings/lint:lint_test` (deps include `//pkg/ccl` and `//pkg/server`)
+  - `//docs/generated/settings:settings`
+  - `//docs/generated/settings:settings_for_tenants` (both settings genrules
+    execute `//pkg/cmd/cockroach-short` `gen settings-list`;
+    `pkg/gen/BUILD.bazel` and `pkg/cmd/gen*` define no settings-list genrule,
+    and `pkg/gen/docs.bzl` only names these generated files)
+  - `//docs/generated/metrics:metrics` (executes `//pkg/cmd/cockroach-short`
+    `gen metric-list`; verified, and it is not a settings-list genrule)
+  - `//pkg/sql/logictest/tests/cockroach-go-testserver-upgrade-to-master:cockroach-go-testserver-upgrade-to-master_test`
+    (data dependency on `//pkg/cmd/cockroach-short`, which
+    `pkg/sql/logictest/logic.go` starts)
+  - `//pkg/ccl/auditloggingccl:auditloggingccl_test` (embeds the registering
+    library; its BUILD deps include `//pkg/server`)
+  These test binaries depend on both `//pkg/ccl` and `//pkg/server`:
+  - `//pkg/configprofiles:configprofiles_test`
+  - `//pkg/internal/sqlsmith:sqlsmith_test`
+  - `//pkg/jobs/jobsprofiler:jobsprofiler_test`
+  - `//pkg/kv/kvserver:kvserver_test`
+  - `//pkg/sql:sql_test`
+  - `//pkg/sql/catalog/redact:redact_test`
+  - `//pkg/sql/colenc:colenc_test`
+  - `//pkg/sql/importer:importer_test`
+  - `//pkg/sql/randgen:randgen_test`
+  - `//pkg/sql/schemachanger/scbuild:scbuild_test`
+  - `//pkg/sql/schemachanger/scplan:scplan_test`
+  - `//pkg/sql/tests:tests_test`
+  - `//pkg/util/tracing:tracing_test`
+  Not verified: targets that depend on a `//pkg/ccl/...` subpackage other
+  than the `//pkg/ccl` aggregator, and any consumer of `//pkg/bench`
+  (`//pkg/bench` depends on `//pkg/ccl` and does not depend on
+  `//pkg/server`). No transitive Bazel query was run.
 
 No proprietary source or newer upstream source was consulted. The maintainer
 must review this local change and run conformance before landing it.
