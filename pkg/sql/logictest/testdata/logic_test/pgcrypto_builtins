@@ -560,6 +560,12 @@ SELECT encode(encrypt('abc'::BYTES, ''::BYTES, 'aes'), 'hex')
 976a995f94cf4c1e24b6e2fb067e7a69
 
 skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('abc'::BYTES, decode(repeat('41', 33), 'hex'), 'aes'), 'hex')
+----
+3a5086e3da9079da541beab3f1a8b229
+
+skipif config 3node-tenant-default-configs
 statement error pgcode 39000 encrypt error: Encryption failed
 SELECT encrypt('hello world 0123456'::BYTES, 'key'::BYTES, 'aes-ecb/pad:none')
 

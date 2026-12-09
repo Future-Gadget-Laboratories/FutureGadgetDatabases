@@ -76,6 +76,8 @@ func TestPG16CipherSuccessOracle(t *testing.T) {
 	seen := make(map[string]string, len(cases))
 	for _, tc := range cases {
 		tc := tc
+		_, dup := seen[tc.id]
+		require.False(t, dup, tc.id)
 		seen[tc.id] = tc.expectedHex
 		t.Run(tc.id, func(t *testing.T) {
 			got, err := runPG16SuccessCase(ctx, evalCtx, tc)
@@ -181,6 +183,22 @@ func TestPG16ECBRoundTripIgnoresIV(t *testing.T) {
 	got, err = DecryptIV(ctx, evalCtx, ct, key, otherIV, pg16ECBType)
 	require.NoError(t, err)
 	require.Equal(t, plain, got)
+}
+
+func TestPG16PadNoneAndRijndaelRoundTrips(t *testing.T) {
+	ctx := context.Background()
+	evalCtx := enabledPG16Eval(t, ctx)
+	plain := []byte("0123456789abcdef")
+	key := []byte(pg16SampleKey)
+	for _, cipherType := range []string{"aes-ecb/pad:none", "rijndael"} {
+		t.Run(cipherType, func(t *testing.T) {
+			ct, err := Encrypt(ctx, evalCtx, plain, key, cipherType)
+			require.NoError(t, err)
+			got, err := Decrypt(ctx, evalCtx, ct, key, cipherType)
+			require.NoError(t, err)
+			require.Equal(t, plain, got)
+		})
+	}
 }
 
 // TestPG16UnalignedPadNoneSQLState checks the 19-byte pad:none rows from the
