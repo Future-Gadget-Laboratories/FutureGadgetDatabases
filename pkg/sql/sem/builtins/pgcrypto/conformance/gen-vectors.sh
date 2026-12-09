@@ -66,8 +66,8 @@ hex_to_file 616263 "$tmp/in"
 openssl enc -aes-128-cbc -K "${keys[0]}" -iv "$zero_iv" -in "$tmp/in" -out "$tmp/ct"
 ct=$(file_hex "$tmp/ct")
 add_vector zero_iv_equivalence encrypt aes "${keys[0]}" - 616263 "$ct" - 'matches encrypt_iv with zero IV'
-add_vector unaligned_error encrypt aes/pad:none "${keys[0]}" - 616263 - 'data length 3 is not a multiple of the AES block size 16' 'message from implementation, PG parity Proposed, pending'
-add_vector bad_type encrypt des "${keys[0]}" - 616263 - 'cipher type "des" is not supported' 'message from implementation'
+add_vector unaligned_error encrypt aes/pad:none "${keys[0]}" - 616263 - 'encrypt error: Encryption failed' 'PostgreSQL 16.15 message, captured 2026-12-09'
+add_vector bad_type encrypt des "${keys[0]}" - 616263 - 'Cannot use "des": No such cipher algorithm' 'PostgreSQL 16.15 message, captured 2026-12-09'
 printf -v long_key '%066d' 0
 add_vector long_key_error encrypt aes "$long_key" - 616263 - 'invalid AES key length 33: key must be 1 to 32 bytes' 'message from implementation'
 mv "$out" vectors.tsv

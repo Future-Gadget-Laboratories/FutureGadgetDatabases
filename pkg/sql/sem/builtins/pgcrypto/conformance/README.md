@@ -23,13 +23,14 @@ The TSV covers AES-128/192/256 with PKCS padding and `pad:none`, supported type
 spellings, PKCS plaintext lengths 0/1/15/16/17/32, aligned unpadded lengths
 16/32, encrypt/decrypt round trips, normalized 5/20/30-byte keys, short/exact/
 long IVs, zero-IV equivalence, invalid type, key over 32 bytes, and unaligned
-`pad:none` failure. Error text is taken from `cipher.go`, not an error oracle.
+`pad:none` failure. The `bad_type` and `unaligned_error` rows use the PostgreSQL 16.15 messages captured on 2026-12-09. Success rows are OpenSSL vectors. The long-key row stays the FGDb message.
 
 PostgreSQL documents IV clipping/zero-padding, the type grammar with default
 CBC/PKCS behavior, and zero IV for calls without an IV. The implementation's
 key zero-padding is an implementation-specific behavior not established by the
 cited PostgreSQL documentation.
 
-Still **Proposed, pending**: parity of cipher failure SQLSTATE/messages against
-a stock PostgreSQL server, and any default-setting flip. No PostgreSQL server
-was used as an oracle. The setting remains `false` by default.
+Unknown-type and encrypt/decrypt failure SQLSTATE and messages were captured
+from PostgreSQL 16.15 on 2026-12-09. See `pg16-oracle.tsv` and the feature doc.
+Enabling the setting by default remains **Proposed, pending**. The setting
+remains `false` by default.

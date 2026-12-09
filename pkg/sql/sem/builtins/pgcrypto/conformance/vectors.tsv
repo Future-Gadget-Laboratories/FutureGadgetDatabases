@@ -129,6 +129,6 @@ iv32_dec	decrypt_iv	aes	000102030405060708090a0b0c0d0e0f	000102030405060708090a0
 iv40	encrypt_iv	aes	000102030405060708090a0b0c0d0e0f	000102030405060708090a0b0c0d0e0f10111213	616263	e717d9be0bd90f750b58e38385f082ab	-	IV zero-padded or clipped to 16 bytes
 iv40_dec	decrypt_iv	aes	000102030405060708090a0b0c0d0e0f	000102030405060708090a0b0c0d0e0f10111213	e717d9be0bd90f750b58e38385f082ab	616263	-	OpenSSL ciphertext decrypt round trip
 zero_iv_equivalence	encrypt	aes	000102030405060708090a0b0c0d0e0f	-	616263	b08b1f809a035064420d1d754022ab55	-	matches encrypt_iv with zero IV
-unaligned_error	encrypt	aes/pad:none	000102030405060708090a0b0c0d0e0f	-	616263	-	data length 3 is not a multiple of the AES block size 16	message from implementation, PG parity Proposed, pending
-bad_type	encrypt	des	000102030405060708090a0b0c0d0e0f	-	616263	-	cipher type "des" is not supported	message from implementation
+unaligned_error	encrypt	aes/pad:none	000102030405060708090a0b0c0d0e0f	-	616263	-	encrypt error: Encryption failed	PostgreSQL 16.15 message, captured 2026-12-09
+bad_type	encrypt	des	000102030405060708090a0b0c0d0e0f	-	616263	-	Cannot use "des": No such cipher algorithm	PostgreSQL 16.15 message, captured 2026-12-09
 long_key_error	encrypt	aes	000000000000000000000000000000000000000000000000000000000000000000	-	616263	-	invalid AES key length 33: key must be 1 to 32 bytes	message from implementation
