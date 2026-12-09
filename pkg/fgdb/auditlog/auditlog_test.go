@@ -25,6 +25,10 @@ const (
 	allRole          = "all"
 	auditAllConfig   = "ALL ALL"
 	emptyAuditConfig = ""
+
+	invalidFilterConfig = "test_role SELECT"
+	encodedFalse        = "false"
+	encodedTrue         = "true"
 )
 
 const (
@@ -38,9 +42,9 @@ func TestSettingNamesAndDefaults(t *testing.T) {
 		name  settings.SettingName
 		value string
 	}{
-		{"fgdb.role_audit_log.enabled", "false"},
+		{"fgdb.role_audit_log.enabled", encodedFalse},
 		{"fgdb.sql.log.user_audit", emptyAuditConfig},
-		{"fgdb.sql.log.user_audit.reduced_config.enabled", "false"},
+		{"fgdb.sql.log.user_audit.reduced_config.enabled", encodedFalse},
 	} {
 		t.Run(string(tc.name), func(t *testing.T) {
 			setting, ok, _ := settings.LookupForLocalAccess(tc.name, true)
@@ -248,13 +252,13 @@ func TestUpstreamNamesShareOneValue(t *testing.T) {
 	ctx := context.Background()
 	st := cluster.MakeTestingClusterSettings()
 	assertAliasOf(t, st, userAuditSettingName, userAuditAliasName, emptyAuditConfig)
-	assertAliasOf(t, st, reducedConfigSettingName, reducedConfigAliasName, "false")
+	assertAliasOf(t, st, reducedConfigSettingName, reducedConfigAliasName, encodedFalse)
 
 	gate, ok, status := settings.LookupForLocalAccess("fgdb.role_audit_log.enabled", true)
 	if !ok || status != settings.NameActive {
 		t.Fatalf("gate lookup ok=%t status=%v", ok, status)
 	}
-	if gate.EncodedDefault() != "false" || gate.Encoded(&st.SV) != "false" {
+	if gate.EncodedDefault() != encodedFalse || gate.Encoded(&st.SV) != encodedFalse {
 		t.Fatalf("gate default=%q current=%q, want false", gate.EncodedDefault(), gate.Encoded(&st.SV))
 	}
 
@@ -267,12 +271,12 @@ func TestUpstreamNamesShareOneValue(t *testing.T) {
 	assertEncodedSetting(t, st, userAuditAliasName, auditAllConfig)
 
 	if err := settings.NewUpdater(&st.SV).Set(ctx, reducedConfig.InternalKey(), settings.EncodedValue{
-		Value: "true", Type: "b",
+		Value: encodedTrue, Type: "b",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	assertEncodedSetting(t, st, reducedConfigSettingName, "true")
-	assertEncodedSetting(t, st, reducedConfigAliasName, "true")
+	assertEncodedSetting(t, st, reducedConfigSettingName, encodedTrue)
+	assertEncodedSetting(t, st, reducedConfigAliasName, encodedTrue)
 }
 
 func TestUpstreamNameValidationParity(t *testing.T) {
@@ -286,8 +290,8 @@ func TestUpstreamNameValidationParity(t *testing.T) {
 	for _, tc := range []struct {
 		name, config, wantCode string
 	}{
-		{"valid", "test_role ALL\nALL NONE", ""},
-		{"parse error", "test_role SELECT", pgcode.ConfigFile.String()},
+		{"valid", includedAuditConfig, ""},
+		{"parse error", invalidFilterConfig, pgcode.ConfigFile.String()},
 		{"over byte limit", atByteLimit + " ", pgcode.ConfigurationLimitExceeded.String()},
 		{"over row limit", makeUserAuditRows(userAuditRowLimit + 1), pgcode.ConfigurationLimitExceeded.String()},
 	} {
@@ -304,9 +308,9 @@ func TestUpstreamNameValidationParity(t *testing.T) {
 		t.Fatalf("NameToKey key=%s found=%t status=%v", key, found, status)
 	}
 	err := settings.NewUpdater(&st.SV).Set(ctx, key, settings.EncodedValue{
-		Value: "test_role SELECT", Type: "s",
+		Value: invalidFilterConfig, Type: "s",
 	})
-	direct := userAudit.Validate(&st.SV, "test_role SELECT")
+	direct := userAudit.Validate(&st.SV, invalidFilterConfig)
 	assertSameAuditValidation(t, err, direct, pgcode.ConfigFile.String())
 }
 

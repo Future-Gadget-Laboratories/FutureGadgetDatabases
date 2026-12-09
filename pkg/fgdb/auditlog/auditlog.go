@@ -93,7 +93,7 @@ func configure(
 		if err != nil {
 			// Parser errors can contain user-supplied role names. Do not log the
 			// error or the raw setting; report the failure without exposing either.
-			log.Warningf(ctx, "invalid %s; retaining previous audit configuration", userAuditSettingName)
+			log.Warningf(ctx, "invalid "+userAuditSettingName+"; retaining previous audit configuration")
 		}
 	}
 	// Register before the initial read to avoid missing a concurrent change.
@@ -115,7 +115,7 @@ func applyConfig(acl *auditlogging.AuditConfigLock, value string) error {
 func parseUserAuditConfig(value string) (*auditlogging.AuditConfig, error) {
 	if len(value) > maxUserAuditConfigBytes {
 		return nil, pgerror.Newf(pgcode.ConfigurationLimitExceeded,
-			"%s exceeds the limit of %d bytes", userAuditSettingName, maxUserAuditConfigBytes)
+			userAuditSettingName+" exceeds the limit of %d bytes", maxUserAuditConfigBytes)
 	}
 
 	// Bound the ordered scan performed for each eligible statement.
@@ -129,7 +129,7 @@ func parseUserAuditConfig(value string) (*auditlogging.AuditConfig, error) {
 		rows++
 		if rows > maxUserAuditConfigRows {
 			return nil, pgerror.Newf(pgcode.ConfigurationLimitExceeded,
-				"%s exceeds the limit of %d non-empty rows", userAuditSettingName, maxUserAuditConfigRows)
+				userAuditSettingName+" exceeds the limit of %d non-empty rows", maxUserAuditConfigRows)
 		}
 	}
 	return auditlogging.Parse(value)
