@@ -8,20 +8,12 @@
 // by the Apache License, Version 2.0, included in the file
 // licenses/APL.txt.
 
-// This is the default entry point for a CockroachDB binary.
-//
-// The ccl hook import below means building this will produce CCL'ed binaries.
-// This file itself remains Apache2 to preserve the organization of ccl code
-// under the /pkg/ccl subtree, but is unused for pure FLOSS builds.
+// This is a legacy alias for tooling that expects the cockroach name; it is
+// the same binary as //pkg/cmd/fgdb.
 package main
 
-import (
-	_ "github.com/cockroachdb/cockroach/pkg/ccl"        // ccl init hooks
-	_ "github.com/cockroachdb/cockroach/pkg/ccl/cliccl" // cliccl init hooks
-	"github.com/cockroachdb/cockroach/pkg/cli"
-	_ "github.com/cockroachdb/cockroach/pkg/ui/distccl" // ccl web UI init hook
-)
+import "github.com/cockroachdb/cockroach/pkg/fgdb/fgdbmain"
 
 func main() {
-	cli.Main()
+	fgdbmain.Main()
 }

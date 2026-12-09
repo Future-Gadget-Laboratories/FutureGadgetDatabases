@@ -31,7 +31,7 @@ export BIN="$PWD/cockroach-oss-v23.2.15.linux-amd64/cockroach"
 
 `sha256sum -c` checks the file against `SHA256SUMS`. The sums file uses the two-space format that `sha256sum` expects. The file inside the tarball is named `cockroach`. It is the `cockroach-oss` binary. `fgdb-backup` is the logical backup program. Flags and exit codes are in [backup-cli.md](backup-cli.md). The file layout is in [backup.md](backup.md). `lib/libgeos.so` and `lib/libgeos_c.so` sit next to `cockroach`. GEOS is the library used for spatial SQL. The binary looks for those files under a `lib/` directory beside itself.
 
-The `Distribution` line of `version` should say `OSS`. The build tag should say `v23.2.15`.
+Published release archives retain their release metadata. A source build of the current default `fgdb` binary should say `Distribution: FGDb`. The build tag should say `v23.2.15`.
 
 ### From source
 
@@ -45,16 +45,12 @@ From the repository root:
 
 ```bash
 ./dev doctor
-./dev build oss geos
-./artifacts/cockroach-oss version
-export BIN="$PWD/artifacts/cockroach-oss"
+./dev build
+./bin/fgdb version
+export BIN="$PWD/bin/fgdb"
 ```
 
-`./dev doctor` checks the machine and writes a local Bazel config. `oss` selects `//pkg/cmd/cockroach-oss:cockroach-oss`. `geos` builds the spatial libraries. `make buildoss` is only `./dev build oss`. It does not build GEOS. Use `oss geos` if you want the same pieces the release has.
-
-`./dev build` with no `oss` argument builds `//pkg/cmd/cockroach`, which links CCL code. Do not ship that binary.
-
-The libraries from a local `geos` build land in `artifacts/`, not in `artifacts/lib/`. Normal tables work without them. If you want spatial SQL from a local build, start the node with `--spatial-libs` pointed at the directory that contains `libgeos.so` and `libgeos_c.so`.
+`./dev doctor` checks the machine and writes a local Bazel config. Bare `./dev build` selects `//pkg/cmd/fgdb:fgdb` and stages it at `bin/fgdb`. The legacy `oss` and `cockroach-oss` names still build the CCL-free compatibility binary. To build spatial libraries, run `./dev build geos`; they land in `lib/`. Normal tables work without them. For spatial SQL, start the node with `--spatial-libs` pointed at the directory containing `libgeos.so` and `libgeos_c.so`.
 
 Publishing the Linux tarball and the container image is a separate procedure. Maintainers follow [RELEASING.md](RELEASING.md). You do not need that path for a laptop lab.
 
@@ -229,7 +225,7 @@ If `CREATE DATABASE lab` says the database already exists, you pointed `--store`
 | The store directory is in use | Another process still has that `--store`. Stop it. Do not delete the directory unless you intend to destroy the data. |
 | `cannot use --join` with `start-single-node` | Use `start` plus `init` for more than one node. |
 | Port already in use | The single-node lab is still on 26257, or you started two nodes with the same `--listen-addr`. |
-| `version` does not say `Distribution: OSS` | Rebuild with `./dev build oss`. |
+| A source-built `fgdb version` does not say `Distribution: FGDb` | Rebuild with `./dev build`. |
 
 ## 6. What to try next
 

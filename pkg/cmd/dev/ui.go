@@ -17,8 +17,10 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 
+	bazelutil "github.com/cockroachdb/cockroach/pkg/build/util"
 	"github.com/spf13/cobra"
 )
 
@@ -103,7 +105,7 @@ func (d *dev) assertNoLinkedNpmDeps(targets []buildTarget) error {
 		// 'somepath(${target.fullName}, //pkg/ui/workspaces/db-console:*)' or
 		// similar, but with only two eligible targets it doesn't seem quite
 		// worth it.
-		if target.fullName == cockroachTarget || target.fullName == cockroachTargetOss {
+		if target.fullName == fgdbTarget || target.fullName == cockroachTarget || target.fullName == cockroachTargetOss {
 			uiWillBeBuilt = true
 			break
 		}
@@ -882,11 +884,6 @@ launching test in a real browser. Extra flags are passed directly to the
 				return err
 			}
 
-			workspace, err := d.getWorkspace(ctx)
-			if err != nil {
-				return err
-			}
-
 			// Ensure e2e-tests dependencies are installed
 			installArgv := []string{"--dir", uiDirs.e2eTests, "install"}
 			logCommand("pnpm", installArgv...)
@@ -895,15 +892,12 @@ launching test in a real browser. Extra flags are passed directly to the
 				return fmt.Errorf("unable to install NPM dependencies: %w", err)
 			}
 
-			// Build cockroach (relying on Bazel to short-circuit repeated builds)
-			buildCockroachArgv := []string{
-				"build",
-				"//pkg/cmd/cockroach:cockroach",
-			}
-			logCommand("bazel", buildCockroachArgv...)
-			err = d.exec.CommandContextInheritingStdStreams(ctx, "bazel", buildCockroachArgv...)
+			// Build fgdb (relying on Bazel to short-circuit repeated builds).
+			buildFGDbArgv := []string{"build", fgdbTarget}
+			logCommand("bazel", buildFGDbArgv...)
+			err = d.exec.CommandContextInheritingStdStreams(ctx, "bazel", buildFGDbArgv...)
 			if err != nil {
-				return fmt.Errorf("unable to build cockroach with UI: %w", err)
+				return fmt.Errorf("unable to build fgdb with UI: %w", err)
 			}
 
 			// Ensure the native Cypress binary is installed.
@@ -922,9 +916,15 @@ launching test in a real browser. Extra flags are passed directly to the
 			runCypressArgv = append(runCypressArgv, cmd.Flags().Args()...)
 
 			logCommand(startCrdbThenSh, runCypressArgv...)
+			bazelBin, err := d.getBazelBin(ctx, nil)
+			if err != nil {
+				return err
+			}
+			relativeFGDbPath := bazelutil.OutputOfBinaryRule(fgdbTarget, runtime.GOOS == "windows")
+			fgdbPath := filepath.Join(bazelBin, relativeFGDbPath)
 			env := append(
 				os.Environ(),
-				fmt.Sprintf("COCKROACH=%s", filepath.Join(workspace, "cockroach")),
+				fmt.Sprintf("COCKROACH=%s", fgdbPath),
 			)
 			err = d.exec.CommandContextWithEnv(ctx, env, startCrdbThenSh, runCypressArgv...)
 			if err != nil {

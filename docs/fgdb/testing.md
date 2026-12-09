@@ -15,7 +15,7 @@ The registry has no field for a downstream product. A downstream need arrives as
 
 - Linux on x86-64. The 3-node steps start real `cockroach-oss` processes.
 - Go 1.21, the same version the release binary reports (`go1.21.12`).
-- A `cockroach-oss` binary that prints `Distribution: OSS`. A local build (`./dev build oss`) or the `v23.2.15-fgdb.1` tarball both work. The tarball's `lib/` directory has to sit next to the binary. The suite adds that directory to `LD_LIBRARY_PATH` when it is there.
+- A CCL-free candidate binary. P1 candidates report `Distribution: FGDb`; earlier pinned releases report `Distribution: OSS`. A local P1 build uses `./dev build` and `bin/fgdb`. The tarball's `lib/` directory has to sit next to the binary. The suite adds that directory to `LD_LIBRARY_PATH` when it is there.
 - For the logictest subset and kvnemesis, the repo's Bazel setup. Those two do not run if `bazel` is not on `PATH`. The report says they were not run. On the interim tier that is a failure, not a pass.
 
 ## Run a tier
@@ -55,7 +55,7 @@ disk faults NOT tested
 
 ## What the 3-node scenario proves
 
-Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that both print `Distribution: OSS`.
+Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario accepts the pinned previous binary at `Distribution: OSS` and requires the P1 candidate to report `Distribution: FGDb` after P1a updates the shared harness. This check is pending that prerequisite.
 
 It then:
 

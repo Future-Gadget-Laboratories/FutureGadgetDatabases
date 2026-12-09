@@ -11,6 +11,7 @@
 package cli
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,47 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/testutils"
 	"github.com/cockroachdb/cockroach/pkg/util/leaktest"
 	"github.com/cockroachdb/cockroach/pkg/util/log"
+	"github.com/stretchr/testify/require"
 )
+
+func TestExecutableNames(t *testing.T) {
+	defer leaktest.AfterTest(t)()
+	defer log.Scope(t).Close(t)
+
+	oldUse := cockroachCmd.Use
+	defer func() { cockroachCmd.Use = oldUse }()
+	oldArgs := os.Args
+	defer func() { os.Args = oldArgs }()
+	oldDir, err := os.Getwd()
+	require.NoError(t, err)
+	tempDir := t.TempDir()
+	require.NoError(t, os.Chdir(tempDir))
+	defer func() { require.NoError(t, os.Chdir(oldDir)) }()
+
+	for _, tc := range []struct {
+		binary string
+		name   string
+	}{{binary: "fgdb", name: "fgdb"}, {binary: "cockroach", name: "cockroach"}, {binary: "cockroach-oss", name: "cockroach"}} {
+		t.Run(tc.binary, func(t *testing.T) {
+			os.Args = []string{tc.binary}
+			name := executableCommandName()
+			require.Equal(t, tc.name, name)
+			cockroachCmd.Use = name + " [command]"
+			usage := cockroachCmd.UsageString()
+			require.Contains(t, usage, "Usage:\n  "+name+" [command]")
+			require.Contains(t, versionCmd.UsageString(), name+" version")
+
+			var completion bytes.Buffer
+			require.NoError(t, cockroachCmd.GenBashCompletion(&completion))
+			require.Contains(t, completion.String(), "__start_"+name)
+
+			autoCompletePath = ""
+			require.NoError(t, Run([]string{"gen", "autocomplete", "bash"}))
+			require.FileExists(t, filepath.Join(tempDir, name+".bash"))
+		})
+	}
+	autoCompletePath = ""
+}
 
 func TestGenMan(t *testing.T) {
 	defer leaktest.AfterTest(t)()

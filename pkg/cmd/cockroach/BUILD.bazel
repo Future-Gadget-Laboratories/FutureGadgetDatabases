@@ -7,18 +7,22 @@ go_library(
     importpath = "github.com/cockroachdb/cockroach/pkg/cmd/cockroach",
     visibility = ["//visibility:private"],
     deps = [
-        "//pkg/ccl",
-        "//pkg/ccl/cliccl",
         "//pkg/cli",
-        "//pkg/ui/distccl",
+        "//pkg/fgdb/fgdbmain",
     ],
 )
 
 disallowed_imports_test(
     "cockroach_lib",
-    [
+    disallowed_list = [
         "//pkg/sql/randgen",
         "//pkg/testutils/testcluster",
+    ],
+    disallowed_prefixes = [
+        "pkg/ccl",
+        "pkg/ui/distccl",
+        "pkg/ui/workspaces/db-console/ccl",
+        "pkg/fgdbtest",
     ],
 )
 

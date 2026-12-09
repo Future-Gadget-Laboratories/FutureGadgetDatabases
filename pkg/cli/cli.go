@@ -8,8 +8,8 @@
 // by the Apache License, Version 2.0, included in the file
 // licenses/APL.txt.
 
-// Package cli is the command-line library used by the cockroach binary and
-// other utilities. See README.md.
+// Package cli is the command-line library used by the fgdb binary, its legacy
+// cockroach aliases, and other utilities. See README.md.
 package cli
 
 import (
@@ -20,6 +20,7 @@ import (
 	"net/http/pprof"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 
 	"github.com/cockroachdb/cockroach/pkg/build"
@@ -53,6 +54,7 @@ import (
 // abstracted for reuse by duplicated `main` funcs in different distributions.
 func Main() {
 	bazelcodecover.MaybeInitCodeCoverage()
+	cockroachCmd.Use = executableCommandName() + " [command]"
 	if len(os.Args) == 1 {
 		os.Args = append(os.Args, "help")
 	}
@@ -81,6 +83,13 @@ func Main() {
 	cliCtx.logShutdownFn()
 
 	exit.WithCode(errCode)
+}
+
+func executableCommandName() string {
+	if filepath.Base(os.Args[0]) == "fgdb" {
+		return "fgdb"
+	}
+	return "cockroach"
 }
 
 func getExitCode(err error) (errCode exit.Code) {

@@ -122,20 +122,21 @@ func runGenAutocompleteCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	var err error
+	command := cmd.Root().Name()
 	switch shell {
 	case "bash":
 		if autoCompletePath == "" {
-			autoCompletePath = "cockroach.bash"
+			autoCompletePath = command + ".bash"
 		}
 		err = cmd.Root().GenBashCompletionFile(autoCompletePath)
 	case "fish":
 		if autoCompletePath == "" {
-			autoCompletePath = "cockroach.fish"
+			autoCompletePath = command + ".fish"
 		}
 		err = cmd.Root().GenFishCompletionFile(autoCompletePath, true /* include description */)
 	case "zsh":
 		if autoCompletePath == "" {
-			autoCompletePath = "_cockroach"
+			autoCompletePath = "_" + command
 		}
 		err = cmd.Root().GenZshCompletionFile(autoCompletePath)
 	}
