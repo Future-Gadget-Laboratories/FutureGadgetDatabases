@@ -7,6 +7,7 @@ package pgcrypto
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/hex"
 	"fmt"
 	"strings"
