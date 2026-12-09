@@ -332,8 +332,11 @@ type splitmix64 struct {
 
 func newSplitmix64(seed int64, clientID int) *splitmix64 {
 	// Unsigned mix: a large seed plus a client id cannot overflow as int64.
-	mixed := uint64(seed) + uint64(clientID)*splitmixIncrement
-	return &splitmix64{state: mixed}
+	// Seeding the state directly with seed+clientID*increment would make
+	// client c replay client 0's stream shifted by c outputs. Taking one
+	// output as the state puts each client at an unrelated point.
+	seeder := splitmix64{state: uint64(seed) + uint64(clientID)*splitmixIncrement}
+	return &splitmix64{state: seeder.next()}
 }
 
 func (r *splitmix64) next() uint64 {

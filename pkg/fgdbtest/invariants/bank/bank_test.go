@@ -350,6 +350,42 @@ func TestSplitmixIntnStaysInRange(t *testing.T) {
 	}
 }
 
+func TestSplitmixKnownVector(t *testing.T) {
+	// Reference outputs of splitmix64.c for state 0 and 1234567.
+	cases := []struct {
+		state uint64
+		want  []uint64
+	}{
+		{0, []uint64{0xe220a8397b1dcdaf, 0x6e789e6aa1b965f4}},
+		{1234567, []uint64{6457827717110365317, 3203168211198807973}},
+	}
+	for _, tc := range cases {
+		rng := &splitmix64{state: tc.state}
+		for i, want := range tc.want {
+			if got := rng.next(); got != want {
+				t.Fatalf("state %d output %d = %#x, want %#x", tc.state, i, got, want)
+			}
+		}
+	}
+}
+
+func TestSplitmixClientStreamsIndependent(t *testing.T) {
+	// A client stream must not be another client's stream shifted by a few outputs.
+	const draws = 16
+	base := newSplitmix64(1, 0)
+	baseOut := make([]uint64, draws+draws)
+	for i := range baseOut {
+		baseOut[i] = base.next()
+	}
+	other := newSplitmix64(1, 1)
+	first := other.next()
+	for i, v := range baseOut {
+		if v == first {
+			t.Fatalf("client 1 stream starts at client 0 output %d", i)
+		}
+	}
+}
+
 type touchBank struct {
 	hits atomic.Int64
 }

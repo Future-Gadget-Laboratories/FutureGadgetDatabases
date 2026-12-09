@@ -21,7 +21,7 @@ Each client repeatedly picks a pair of accounts and an amount from a seeded Spli
 
 `TestBankUnknownOutcomeBothBranches` records an `unknown` transfer and then a read. The checker accepts the read that matches the applied transfer and the read that matches the unchanged balances. A read that matches neither is rejected. The model can do that only by keeping both successors.
 
-`TestBankDetectsTornTransfer` drives a bank that debits and withholds the credit. A read in that window drops the total, so conservation fails, and the history is not linearizable. Both checks would pass if the checker ignored the missing credit.
+`TestBankDetectsTornTransfer` drives a bank that debits and withholds the credit. A read in that window drops the total, so conservation fails, and the history is not linearizable. A checker that ignored the missing credit would accept both.
 
 `TestBankDetectsLostUpdate` drives a bank that applies a second debit from the original balance, so the first debit disappears. The following read is not linearizable. One goroutine runs the script, so the failure is the lost update.
 
@@ -31,9 +31,9 @@ Each client repeatedly picks a pair of accounts and an amount from a seeded Spli
 
 `TestConfigUpperBounds` accepts each cap through `validate` (accounts 16, clients 8, 64 operations, initial balance 1,048,576, timeout one minute) and rejects each cap+1 through `Run`. The bank records no call on the rejected configs, so `Run` has not started client work. `TestConfigRejected` still rejects values below the minimums.
 
-`TestTotalBalanceOverflow` calls `totalBalance` with `MaxInt64` accounts-worth of initial balance and requires an error. The same helper accepts the capped product, and `overdraft` of that product is the checked total plus one. `TestModelInitRejectsOverflow` builds a model from `MaxInt64` and requires no initial state. `TestConservationSumOverflow` uses a read of `[MaxInt64, MaxInt64, 5]`. Those three non-negative values wrap to 3 in int64, which is also `3 * 1`, so an unchecked sum would accept the read. The conservation check returns an `int64 range` error instead. `TestTransferCreditNoSuccessor` steps a transfer whose destination cannot hold the credit and expects no successor. The input state is unchanged.
+`TestTotalBalanceOverflow` calls `totalBalance` with 2 accounts of `MaxInt64` each and requires an error. The same helper accepts the capped product, and `overdraft` of that product is the checked total plus one. `TestModelInitRejectsOverflow` builds a model from `MaxInt64` and requires no initial state. `TestConservationSumOverflow` uses a read of `[MaxInt64, MaxInt64, 5]`. Those three non-negative values wrap to 3 in int64, which is also `3 * 1`, so an unchecked sum would accept the read. The conservation check returns an `int64 range` error instead. `TestTransferCreditNoSuccessor` steps a transfer whose destination cannot hold the credit and expects no successor. The input state is unchanged.
 
-`TestSameSeedSameOperationSequence` runs one client twice with seed 42 against a stub bank and requires the same call list. `TestSplitmixIntnStaysInRange` checks that `intn(1)` is 0 and that `intn` of the largest int stays inside the half-open range.
+`TestSameSeedSameOperationSequence` runs one client twice with seed 42 against a stub bank and requires the same call list. `TestSplitmixIntnStaysInRange` checks that `intn(1)` is 0 and that `intn` of the largest int stays inside the half-open range. `TestSplitmixKnownVector` checks the first outputs for states 0 and 1234567 against the reference `splitmix64.c` values. `TestSplitmixClientStreamsIndependent` checks that client 1 does not start inside client 0's stream.
 
 ## External references
 
@@ -54,7 +54,7 @@ No settings and no feature gate. The test does not change database behavior.
 
 `totalBalance` multiplies `Initial` by `Accounts` with `bits.Mul64`. `overdraft`, `CheckConservation`, and `Model` initialization use it. A product that does not fit returns an error whose text starts with `bank config`. `addInt64` checks the conservation sum and the model credit before adding. `subInt64` checks the debit. Overflow does not wrap: conservation returns an error, and the model returns no successor.
 
-Each client draws its calls from a local SplitMix64 value seeded with `Config.Seed` and the client id. The same pair always produces the same sequence. The generator is deterministic and non-cryptographic. It only chooses test inputs. The package does not import `math/rand`: that import is what semgrep rule `go.lang.security.audit.crypto.math_random.math-random-used` reports. The package does not import `crypto/rand` either. That source is for secret bytes, it can fail, and it is not a seeded sequence.
+Each client draws its calls from a local SplitMix64 value seeded from `Config.Seed` and the client id. The constructor takes one generator output as the client's start state, so no client replays another client's stream shifted by a few draws. The same pair always produces the same sequence. The generator is deterministic and non-cryptographic. It only chooses test inputs. The package does not import `math/rand`: that import is what semgrep rule `go.lang.security.audit.crypto.math_random.math-random-used` reports. The package does not import `crypto/rand` either. That source is for secret bytes, it can fail, and it is not a seeded sequence.
 
 ## Spec → code → test cross-reference
 
@@ -70,16 +70,16 @@ Each client draws its calls from a local SplitMix64 value seeded with `Config.Se
 | `Initial * Accounts` does not wrap | `bank.go` `totalBalance` | `TestTotalBalanceOverflow`, `TestModelInitRejectsOverflow` |
 | Conservation sum does not wrap | `bank.go` `sumBalances` | `TestConservationSumOverflow` |
 | Model credit does not wrap | `bank.go` `transferOK` | `TestTransferCreditNoSuccessor` |
-| Same seed, same calls | `bank.go` `splitmix64` | `TestSameSeedSameOperationSequence`, `TestSplitmixIntnStaysInRange` |
+| Same seed, same calls | `bank.go` `splitmix64` | `TestSameSeedSameOperationSequence`, `TestSplitmixIntnStaysInRange`, `TestSplitmixKnownVector`, `TestSplitmixClientStreamsIndependent` |
 
 ## Test evidence
 
-Go 1.22.2 ran these commands on 2026-12-09. The module asks for Go 1.21. No test was skipped. There are 25 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants`.
+Go 1.22.2 ran these commands on 2026-12-09. The module asks for Go 1.21. No test was skipped. There are 27 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants`.
 
 - `gofmt -l pkg/fgdbtest/invariants/bank` — no output.
 - `go vet ./pkg/fgdbtest/invariants/bank/ ./pkg/fgdbtest/invariants/` — exit 0, no findings.
-- `go test -count=1 -timeout 120s -v ./pkg/fgdbtest/invariants/bank/` — `ok`, 0.025s. 25 tests, all `PASS`.
-- `go test -race -count=3 ./pkg/fgdbtest/invariants/bank/` — `ok`, 1.123s. The same 25 tests, three times, with the race detector.
+- `go test -count=1 -timeout 120s -v ./pkg/fgdbtest/invariants/bank/` — `ok`. 27 tests, all `PASS`.
+- `go test -race -count=3 ./pkg/fgdbtest/invariants/bank/` — `ok`, 1.132s. The same 27 tests, three times, with the race detector.
 - `go test -count=1 -timeout 120s -v ./pkg/fgdbtest/invariants/` — `ok`, 0.010s. 6 tests, all `PASS`.
 - `go test ./pkg/fgdbtest/invariants/` — `ok`, 0.010s.
 
