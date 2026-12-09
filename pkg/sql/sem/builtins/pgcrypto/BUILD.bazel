@@ -25,6 +25,7 @@ go_test(
         "cipher_vectors_test.go",
     ],
     embedsrcs = [
+        "conformance/pg16-oracle-success.tsv",
         "conformance/pg16-oracle.tsv",
         "conformance/vectors.tsv",
     ],
