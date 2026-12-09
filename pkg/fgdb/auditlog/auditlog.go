@@ -23,6 +23,14 @@ import (
 const (
 	maxUserAuditConfigBytes = 64 << 10
 	maxUserAuditConfigRows  = 1000
+
+	// userAuditSettingName is the preferred name and the persisted key.
+	// userAuditAliasName is the upstream name for that same setting.
+	// See docs/fgdb/features/role-audit-log.md.
+	userAuditSettingName     = "fgdb.sql.log.user_audit"
+	userAuditAliasName       = "sql.log.user_audit"
+	reducedConfigSettingName = "fgdb.sql.log.user_audit.reduced_config.enabled"
+	reducedConfigAliasName   = "sql.log.user_audit.reduced_config.enabled"
 )
 
 // See docs/fgdb/features/role-audit-log.md.
@@ -36,10 +44,16 @@ var enabled = func() *settings.BoolSetting {
 }()
 
 // See docs/fgdb/features/role-audit-log.md.
+//
+// userAudit stores one configuration under userAuditSettingName.
+// userAuditAliasName is a non-preferred alias of that key: SET and SHOW of
+// either name read and write the same value. The fgdb name stays preferred,
+// so SHOW CLUSTER SETTINGS lists it and the upstream name notices the alias.
 var userAudit = settings.RegisterStringSetting(
-	settings.ApplicationLevel, "fgdb.sql.log.user_audit",
+	settings.ApplicationLevel, userAuditSettingName,
 	"ordered user or role and ALL/NONE statement filters for FGDb SQL audit logging", "",
 	settings.WithPublic,
+	settings.WithRetiredName(userAuditAliasName),
 	settings.WithValidateString(func(_ *settings.Values, value string) error {
 		_, err := parseUserAuditConfig(value)
 		return err
@@ -47,10 +61,14 @@ var userAudit = settings.RegisterStringSetting(
 )
 
 // See docs/fgdb/features/role-audit-log.md.
+//
+// reducedConfig stores one boolean under reducedConfigSettingName.
+// reducedConfigAliasName is a non-preferred alias of that key.
 var reducedConfig = settings.RegisterBoolSetting(
-	settings.ApplicationLevel, "fgdb.sql.log.user_audit.reduced_config.enabled",
+	settings.ApplicationLevel, reducedConfigSettingName,
 	"cache the matching FGDb audit rule at the first audited SQL event per session", false,
 	settings.WithPublic,
+	settings.WithRetiredName(reducedConfigAliasName),
 )
 
 func init() {
@@ -75,7 +93,7 @@ func configure(
 		if err != nil {
 			// Parser errors can contain user-supplied role names. Do not log the
 			// error or the raw setting; report the failure without exposing either.
-			log.Warningf(ctx, "invalid fgdb.sql.log.user_audit; retaining previous audit configuration")
+			log.Warningf(ctx, "invalid %s; retaining previous audit configuration", userAuditSettingName)
 		}
 	}
 	// Register before the initial read to avoid missing a concurrent change.
@@ -97,7 +115,7 @@ func applyConfig(acl *auditlogging.AuditConfigLock, value string) error {
 func parseUserAuditConfig(value string) (*auditlogging.AuditConfig, error) {
 	if len(value) > maxUserAuditConfigBytes {
 		return nil, pgerror.Newf(pgcode.ConfigurationLimitExceeded,
-			"fgdb.sql.log.user_audit exceeds the limit of %d bytes", maxUserAuditConfigBytes)
+			"%s exceeds the limit of %d bytes", userAuditSettingName, maxUserAuditConfigBytes)
 	}
 
 	// Bound the ordered scan performed for each eligible statement.
@@ -111,7 +129,7 @@ func parseUserAuditConfig(value string) (*auditlogging.AuditConfig, error) {
 		rows++
 		if rows > maxUserAuditConfigRows {
 			return nil, pgerror.Newf(pgcode.ConfigurationLimitExceeded,
-				"fgdb.sql.log.user_audit exceeds the limit of %d non-empty rows", maxUserAuditConfigRows)
+				"%s exceeds the limit of %d non-empty rows", userAuditSettingName, maxUserAuditConfigRows)
 		}
 	}
 	return auditlogging.Parse(value)
