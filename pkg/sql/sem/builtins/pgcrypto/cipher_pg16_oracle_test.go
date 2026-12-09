@@ -341,11 +341,14 @@ func TestPG16SuccessPathsStayStrict(t *testing.T) {
 	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 0))
 
 	_, err = Encrypt(ctx, evalCtx, plain, bytes.Repeat([]byte{0x41}, 33), pg16SampleAES)
+	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
 	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 33))
 
 	_, err = Encrypt(ctx, evalCtx, plain, key, "AES")
+	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
 	require.EqualError(t, err, fmt.Sprintf(noSuchCipherFmt, "AES"))
 	_, err = Encrypt(ctx, evalCtx, plain, key, "aes-ecb")
+	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
 	require.EqualError(t, err, fmt.Sprintf(noSuchCipherFmt, "aes-ecb"))
 
 	shortIV, err := EncryptIV(ctx, evalCtx, plain, key, bytes.Repeat([]byte{0}, 8), pg16SampleAES)

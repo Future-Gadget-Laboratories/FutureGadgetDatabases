@@ -110,12 +110,13 @@ func TestCipherZeroIVDefault(t *testing.T) {
 }
 
 func TestCipherRoundTrip(t *testing.T) {
+	// Made-up test keys, not secrets.
 	// Keys of 1 to 32 bytes are zero-padded up to 16, 24 or 32 bytes.
 	keys := []string{
 		"k",
 		"key",
 		"0123456789abcdef",
-		"0123456789abcdef01234",
+		"0123456789abcdef01234", // gitleaks:allow
 		"0123456789abcdef01234567",
 		"0123456789abcdef0123456789abcdef",
 	}
