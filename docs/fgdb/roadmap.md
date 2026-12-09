@@ -3,7 +3,7 @@
 
 # Roadmap
 
-Three stages. The first one is the project you can build today.
+Four stages. The first one is the project you can build today.
 
 ## 1. Stay on v23.2.15 and ship `cockroach-oss`
 

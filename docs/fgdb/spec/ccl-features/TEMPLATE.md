@@ -7,7 +7,7 @@
 
 ## User-visible surface (SQL syntax, settings, privileges, metrics)
 
-## Behaviour (observable)
+## Behavior (observable)
 
 Describe inputs, outputs and externally observable state. Do not describe implementation.
 
@@ -21,6 +21,8 @@ Describe inputs, outputs and externally observable state. Do not describe implem
 | --- | --- | --- | --- | --- |
 
 ## Public references
+
+## Spec writer / date
 
 ## Leakage review (reviewer, date, verdict)
 
