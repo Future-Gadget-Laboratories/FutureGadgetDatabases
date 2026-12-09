@@ -7,8 +7,10 @@ package bank
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -208,6 +210,215 @@ func TestConfigRejected(t *testing.T) {
 			t.Fatalf("accepted accounts=%d clients=%d ops=%d initial=%d", cfg.Accounts, cfg.Clients, cfg.Ops, cfg.Initial)
 		}
 	}
+}
+
+func cheapConfig() Config {
+	return Config{
+		Accounts: minAccounts,
+		Clients:  minClients,
+		Ops:      minOps,
+		Initial:  minInitial,
+		Timeout:  time.Second,
+	}
+}
+
+func TestConfigUpperBounds(t *testing.T) {
+	accepted := []Config{
+		cheapConfig(),
+		{Accounts: maxAccounts, Clients: minClients, Ops: minOps, Initial: minInitial, Timeout: time.Second},
+		{Accounts: minAccounts, Clients: maxClients, Ops: minOps, Initial: minInitial, Timeout: time.Second},
+		{Accounts: minAccounts, Clients: minClients, Ops: maxOps, Initial: minInitial, Timeout: time.Second},
+		{Accounts: minAccounts, Clients: minClients, Ops: minOps, Initial: maxInitial, Timeout: time.Second},
+		{Accounts: minAccounts, Clients: minClients, Ops: minOps, Initial: minInitial, Timeout: maxTimeout},
+		{Accounts: maxAccounts, Clients: maxClients, Ops: maxOps, Initial: maxInitial, Timeout: maxTimeout},
+	}
+	for _, cfg := range accepted {
+		if err := cfg.validate(); err != nil {
+			t.Fatalf("bound accounts=%d clients=%d ops=%d initial=%d: %v", cfg.Accounts, cfg.Clients, cfg.Ops, cfg.Initial, err)
+		}
+	}
+	rejected := []struct {
+		cfg   Config
+		field string
+	}{
+		{Config{Accounts: maxAccounts + 1, Clients: minClients, Ops: minOps, Initial: minInitial, Timeout: time.Second}, "accounts"},
+		{Config{Accounts: minAccounts, Clients: maxClients + 1, Ops: minOps, Initial: minInitial, Timeout: time.Second}, "clients"},
+		{Config{Accounts: minAccounts, Clients: minClients, Ops: maxOps + 1, Initial: minInitial, Timeout: time.Second}, "ops"},
+		{Config{Accounts: minAccounts, Clients: minClients, Ops: minOps, Initial: maxInitial + 1, Timeout: time.Second}, "initial"},
+		{Config{Accounts: minAccounts, Clients: minClients, Ops: minOps, Initial: minInitial, Timeout: maxTimeout + time.Nanosecond}, "timeout"},
+	}
+	for _, tc := range rejected {
+		bank := &touchBank{}
+		ops, err := Run(context.Background(), bank, tc.cfg)
+		requireText(t, err, configRejected)
+		requireText(t, err, tc.field)
+		if ops != nil || bank.hits.Load() != 0 {
+			t.Fatalf("%s started: ops %v hits %d", tc.field, ops, bank.hits.Load())
+		}
+	}
+}
+
+func TestTotalBalanceOverflow(t *testing.T) {
+	top := Config{Accounts: maxAccounts, Initial: maxInitial}
+	total, err := totalBalance(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amount, err := overdraft(top)
+	next, addErr := addInt64(total, 1)
+	if err != nil || addErr != nil || amount != next {
+		t.Fatalf("overdraft %d total %d: %v %v", amount, total, err, addErr)
+	}
+	_, err = totalBalance(Config{Accounts: 2, Initial: math.MaxInt64})
+	requireText(t, err, configRejected)
+	if !errors.Is(err, errInt64Range) {
+		t.Fatalf("cause: %v", err)
+	}
+	_, err = totalBalance(Config{Accounts: 1, Initial: math.MaxInt64})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = overdraft(Config{Accounts: 1, Initial: math.MaxInt64})
+	if !errors.Is(err, errInt64Range) {
+		t.Fatalf("overdraft: %v", err)
+	}
+}
+
+func TestConservationSumOverflow(t *testing.T) {
+	// MaxInt64+MaxInt64+5 wraps to 3 in int64. The expected total is also 3,
+	// so an unchecked sum would accept the read.
+	cfg := Config{Accounts: 3, Clients: 1, Ops: 1, Initial: 1, Timeout: time.Second}
+	ops := []Op{
+		transferAt(0, 1, 1, 1, 2, labels.ResultOK),
+		readAt([]int64{math.MaxInt64, math.MaxInt64, 5}, 3, 4),
+	}
+	err := CheckConservation(ops, cfg)
+	requireText(t, err, int64Range)
+	if strings.Contains(err.Error(), cannotRun) {
+		t.Fatal(err)
+	}
+}
+
+func TestTransferCreditNoSuccessor(t *testing.T) {
+	state := []int64{math.MaxInt64, math.MaxInt64}
+	in := opIn{Kind: kindTransfer, From: 0, To: 1, Amount: 1}
+	got := applyStep(t, state, in, opOut{Result: labels.ResultOK})
+	wantSuccessors(t, got, 0)
+}
+
+func TestModelInitRejectsOverflow(t *testing.T) {
+	got := Model(2, math.MaxInt64).Init()
+	states, ok := got.([]interface{})
+	if !ok || len(states) != 0 {
+		t.Fatalf("init %#v", got)
+	}
+}
+
+func TestSameSeedSameOperationSequence(t *testing.T) {
+	cfg := Config{
+		Accounts: 4,
+		Clients:  1,
+		Ops:      24,
+		Initial:  6,
+		Seed:     42,
+		Timeout:  time.Second,
+	}
+	left := runCalls(t, cfg)
+	right := runCalls(t, cfg)
+	if len(left) != cfg.Ops || !sameCalls(left, right) {
+		t.Fatalf("sequence\n%v\n%v", left, right)
+	}
+}
+
+func TestSplitmixIntnStaysInRange(t *testing.T) {
+	rng := newSplitmix64(1, 0)
+	for i := 0; i < 32; i++ {
+		if got := rng.intn(1); got != 0 {
+			t.Fatalf("intn(1) = %d", got)
+		}
+	}
+	if rng.intn(0) != 0 || rng.intn(-5) != 0 {
+		t.Fatal("non-positive bound")
+	}
+	wide := math.MaxInt
+	rng = newSplitmix64(-7, 3)
+	for i := 0; i < 32; i++ {
+		got := rng.intn(wide)
+		if got < 0 || got >= wide {
+			t.Fatalf("intn out of range %d", got)
+		}
+	}
+}
+
+type touchBank struct {
+	hits atomic.Int64
+}
+
+func (b *touchBank) Transfer(context.Context, int, int, int64) error {
+	b.hits.Add(1)
+	return nil
+}
+
+func (b *touchBank) ReadAll(context.Context) ([]int64, error) {
+	b.hits.Add(1)
+	return nil, nil
+}
+
+type recordedCall struct {
+	kind   string
+	from   int
+	to     int
+	amount int64
+}
+
+type callBank struct {
+	mu    sync.Mutex
+	calls []recordedCall
+}
+
+func (b *callBank) Transfer(_ context.Context, from, to int, amount int64) error {
+	b.record(recordedCall{kind: kindTransfer, from: from, to: to, amount: amount})
+	return nil
+}
+
+func (b *callBank) ReadAll(context.Context) ([]int64, error) {
+	b.record(recordedCall{kind: labels.KindRead})
+	return nil, nil
+}
+
+func (b *callBank) record(call recordedCall) {
+	b.mu.Lock()
+	b.calls = append(b.calls, call)
+	b.mu.Unlock()
+}
+
+func (b *callBank) snapshot() []recordedCall {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]recordedCall, len(b.calls))
+	copy(out, b.calls)
+	return out
+}
+
+func runCalls(t *testing.T, cfg Config) []recordedCall {
+	t.Helper()
+	bank := &callBank{}
+	if _, err := Run(context.Background(), bank, cfg); err != nil {
+		t.Fatal(err)
+	}
+	return bank.snapshot()
+}
+
+func sameCalls(a, b []recordedCall) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func TestModelStepOK(t *testing.T) {

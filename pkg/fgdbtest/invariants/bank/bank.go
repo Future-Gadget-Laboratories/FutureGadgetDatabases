@@ -10,7 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand"
+	"math"
+	"math/bits"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,17 +24,36 @@ const (
 	kindTransfer   = "transfer"
 	cannotRun      = "cannot run"
 	configRejected = "bank config"
+	int64Range     = "int64 range"
 
 	minAccounts = 2
 	minClients  = 1
 	minOps      = 1
 	minInitial  = 1
+	// Porcupine's search is exponential in history length (clients × ops)
+	// and in the number of distinct balance vectors. These caps stop a
+	// valid Config from starting unbounded goroutines or an unbounded
+	// checker run. maxInitial × maxAccounts + 1 (the forced overdraft)
+	// is 16*(1<<20)+1, which fits in int64.
+	maxAccounts = 16
+	maxClients  = 8
+	maxOps      = 64
+	maxInitial  = 1 << 20
+	maxTimeout  = time.Minute
 	opChoices   = 2
+
+	// Public-domain SplitMix64 constants (Vigna, https://prng.di.unimi.it/splitmix.c).
+	// They mix test-input seeds. They are not keys.
+	splitmixIncrement = 0x9E3779B97F4A7C15
+	splitmixMul1      = 0xBF58476D1CE4E5B9
+	splitmixMul2      = 0x94D049BB133111EB
 )
 
 // ErrInsufficientFunds means a transfer did not apply.
 // Every balance stays as it was. See docs/fgdb/features/bank-invariant-test.md.
 var ErrInsufficientFunds = errors.New("insufficient funds")
+
+var errInt64Range = errors.New(int64Range)
 
 // Bank moves money between accounts and returns every balance.
 // See docs/fgdb/features/bank-invariant-test.md.
@@ -84,20 +104,30 @@ type opOut struct {
 }
 
 func (c Config) validate() error {
-	if c.Accounts < minAccounts {
-		return configErr("accounts", c.Accounts)
+	if err := boundInt("accounts", c.Accounts, minAccounts, maxAccounts); err != nil {
+		return err
 	}
-	if c.Clients < minClients {
-		return configErr("clients", c.Clients)
+	if err := boundInt("clients", c.Clients, minClients, maxClients); err != nil {
+		return err
 	}
-	if c.Ops < minOps {
-		return configErr("ops", c.Ops)
+	if err := boundInt("ops", c.Ops, minOps, maxOps); err != nil {
+		return err
 	}
-	if c.Initial < minInitial {
+	if c.Initial < minInitial || c.Initial > maxInitial {
 		return configErr("initial", c.Initial)
 	}
-	if c.Timeout <= 0 {
+	if c.Timeout <= 0 || c.Timeout > maxTimeout {
 		return configErr("timeout", c.Timeout.String())
+	}
+	if _, err := totalBalance(c); err != nil {
+		return err
+	}
+	return nil
+}
+
+func boundInt(field string, value, low, high int) error {
+	if value < low || value > high {
+		return configErr(field, value)
 	}
 	return nil
 }
@@ -147,7 +177,7 @@ func (l launch) start(clientID int) {
 			cfg:      l.cfg,
 			clientID: clientID,
 			rec:      l.rec,
-			rng:      rand.New(rand.NewSource(l.cfg.Seed + int64(clientID))),
+			rng:      newSplitmix64(l.cfg.Seed, clientID),
 		}
 		if err := w.run(); err != nil {
 			l.errs <- err
@@ -169,7 +199,7 @@ type worker struct {
 	cfg      Config
 	clientID int
 	rec      *recorder
-	rng      *rand.Rand
+	rng      *splitmix64
 }
 
 func (w *worker) run() error {
@@ -188,14 +218,23 @@ func (w *worker) one(n int) error {
 	// The first call of client 0 moves more than the whole bank, so the
 	// history contains an insufficient-funds failure on every schedule.
 	if n == 0 && w.clientID == 0 {
-		from, to := pickPair(w.rng, w.cfg.Accounts)
-		return w.exec(from, to, overdraft(w.cfg))
+		return w.forcedOverdraft()
 	}
-	if w.rng.Intn(opChoices) == 0 {
+	if w.rng.intn(opChoices) == 0 {
 		return w.read()
 	}
 	from, to := pickPair(w.rng, w.cfg.Accounts)
-	amount := 1 + int64(w.rng.Intn(int(w.cfg.Initial)))
+	// Initial is at most maxInitial, which fits in int.
+	amount := 1 + int64(w.rng.intn(int(w.cfg.Initial)))
+	return w.exec(from, to, amount)
+}
+
+func (w *worker) forcedOverdraft() error {
+	from, to := pickPair(w.rng, w.cfg.Accounts)
+	amount, err := overdraft(w.cfg)
+	if err != nil {
+		return clientErr(w.clientID, err)
+	}
 	return w.exec(from, to, amount)
 }
 
@@ -233,17 +272,84 @@ func (w *worker) span(kind string, from, to int, amount int64, call func() (stri
 	return stopErr(w.clientID, err)
 }
 
-func pickPair(rng *rand.Rand, accounts int) (int, int) {
-	from := rng.Intn(accounts)
-	to := rng.Intn(accounts - 1)
+func pickPair(rng *splitmix64, accounts int) (int, int) {
+	from := rng.intn(accounts)
+	to := rng.intn(accounts - 1)
 	if to >= from {
 		to++
 	}
 	return from, to
 }
 
-func overdraft(cfg Config) int64 {
-	return cfg.Initial*int64(cfg.Accounts) + 1
+func overdraft(cfg Config) (int64, error) {
+	total, err := totalBalance(cfg)
+	if err != nil {
+		return 0, err
+	}
+	return addInt64(total, 1)
+}
+
+// totalBalance is Initial*Accounts, or an error if that product does not fit in int64.
+func totalBalance(cfg Config) (int64, error) {
+	total, err := mulInt64(cfg.Initial, int64(cfg.Accounts))
+	if err != nil {
+		return 0, fmt.Errorf("%s: initial %v: %w", configRejected, cfg.Initial, err)
+	}
+	return total, nil
+}
+
+func addInt64(a, b int64) (int64, error) {
+	if a < 0 || b < 0 || a > math.MaxInt64-b {
+		return 0, errInt64Range
+	}
+	return a + b, nil
+}
+
+func subInt64(a, b int64) (int64, error) {
+	if b < 0 || a < b {
+		return 0, errInt64Range
+	}
+	return a - b, nil
+}
+
+func mulInt64(a, b int64) (int64, error) {
+	if a < 0 || b < 0 {
+		return 0, errInt64Range
+	}
+	hi, lo := bits.Mul64(uint64(a), uint64(b))
+	if hi != 0 || lo > uint64(math.MaxInt64) {
+		return 0, errInt64Range
+	}
+	return int64(lo), nil
+}
+
+// splitmix64 is a deterministic, non-cryptographic generator for test inputs.
+// The same seed and clientID always produce the same sequence.
+// It is not a source of secrets. See docs/fgdb/features/bank-invariant-test.md.
+type splitmix64 struct {
+	state uint64
+}
+
+func newSplitmix64(seed int64, clientID int) *splitmix64 {
+	// Unsigned mix: a large seed plus a client id cannot overflow as int64.
+	mixed := uint64(seed) + uint64(clientID)*splitmixIncrement
+	return &splitmix64{state: mixed}
+}
+
+func (r *splitmix64) next() uint64 {
+	r.state += splitmixIncrement
+	z := r.state
+	z = (z ^ (z >> 30)) * splitmixMul1
+	z = (z ^ (z >> 27)) * splitmixMul2
+	return z ^ (z >> 31)
+}
+
+// intn returns a value in [0, n). n <= 0 returns 0.
+func (r *splitmix64) intn(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return int(r.next() % uint64(n))
 }
 
 func transferResult(err error) string {
@@ -330,7 +436,10 @@ func CheckConservation(ops []Op, cfg Config) error {
 	if err := cfg.validate(); err != nil {
 		return err
 	}
-	total := cfg.Initial * int64(cfg.Accounts)
+	total, err := totalBalance(cfg)
+	if err != nil {
+		return err
+	}
 	for _, op := range ops {
 		if err := conserveOp(op, cfg.Accounts, total); err != nil {
 			return err
@@ -372,17 +481,29 @@ func conserveOp(op Op, accounts int, total int64) error {
 	if len(op.Balances) != accounts {
 		return fmt.Errorf("read has %d balances, want %d", len(op.Balances), accounts)
 	}
-	var sum int64
-	for _, bal := range op.Balances {
-		if bal < 0 {
-			return fmt.Errorf("negative balance %d", bal)
-		}
-		sum += bal
+	sum, err := sumBalances(op.Balances)
+	if err != nil {
+		return err
 	}
 	if sum != total {
 		return fmt.Errorf("balance sum %d, want %d", sum, total)
 	}
 	return nil
+}
+
+func sumBalances(bals []int64) (int64, error) {
+	var sum int64
+	for _, bal := range bals {
+		if bal < 0 {
+			return 0, fmt.Errorf("negative balance %d", bal)
+		}
+		next, err := addInt64(sum, bal)
+		if err != nil {
+			return 0, fmt.Errorf("balance sum: %w", err)
+		}
+		sum = next
+	}
+	return sum, nil
 }
 
 func toHistory(ops []Op) []porcupine.Operation {
@@ -410,6 +531,10 @@ func porcupineResult(result porcupine.CheckResult) error {
 func Model(accounts int, initial int64) porcupine.Model {
 	spec := porcupine.NondeterministicModel{
 		Init: func() []interface{} {
+			// No initial state when Initial*Accounts does not fit in int64.
+			if _, err := totalBalance(Config{Accounts: accounts, Initial: initial}); err != nil {
+				return nil
+			}
 			return []interface{}{fillBalances(accounts, initial)}
 		},
 		Step:  stepModel,
@@ -510,12 +635,17 @@ func transferIndexes(state []int64, in opIn) bool {
 }
 
 func transferOK(state []int64, in opIn) []interface{} {
-	if state[in.From] < in.Amount {
+	debited, err := subInt64(state[in.From], in.Amount)
+	if err != nil {
+		return nil
+	}
+	credited, err := addInt64(state[in.To], in.Amount)
+	if err != nil {
 		return nil
 	}
 	next := cloneBalances(state)
-	next[in.From] -= in.Amount
-	next[in.To] += in.Amount
+	next[in.From] = debited
+	next[in.To] = credited
 	return []interface{}{next}
 }
 
