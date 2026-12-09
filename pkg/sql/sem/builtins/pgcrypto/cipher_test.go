@@ -38,6 +38,7 @@ func mustHex(t *testing.T, s string) []byte {
 // TestCipherNISTVectors checks AES-CBC without padding against NIST SP 800-38A
 // F.2.1 (AES-128), F.2.3 (AES-192) and F.2.5 (AES-256).
 func TestCipherNISTVectors(t *testing.T) {
+	// Published NIST SP 800-38A F.2 test vectors; not secrets.
 	testCases := []struct {
 		name          string
 		keyHex        string
@@ -45,7 +46,7 @@ func TestCipherNISTVectors(t *testing.T) {
 	}{
 		{
 			name:   "AES-128",
-			keyHex: "2b7e151628aed2a6abf7158809cf4f3c",
+			keyHex: "2b7e151628aed2a6abf7158809cf4f3c", // gitleaks:allow
 			ciphertextHex: "7649abac8119b246cee98e9b12e9197d" +
 				"5086cb9b507219ee95db113a917678b2" +
 				"73bed6b8e3c1743b7116e69e22229516" +
@@ -53,7 +54,7 @@ func TestCipherNISTVectors(t *testing.T) {
 		},
 		{
 			name:   "AES-192",
-			keyHex: "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b",
+			keyHex: "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", // gitleaks:allow
 			ciphertextHex: "4f021db243bc633d7178183a9fa071e8" +
 				"b4d9ada9ad7dedf4e5e738763f69145a" +
 				"571b242012fb7ae07fa9baac3df102e0" +
@@ -61,7 +62,7 @@ func TestCipherNISTVectors(t *testing.T) {
 		},
 		{
 			name:   "AES-256",
-			keyHex: "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4",
+			keyHex: "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", // gitleaks:allow
 			ciphertextHex: "f58c4c04d6e5f1ba779eabfb5f7bfbd6" +
 				"9cfc4e967edb808d679f777bc6702c7d" +
 				"39f23369a9d9bacfa530e26304231461" +
