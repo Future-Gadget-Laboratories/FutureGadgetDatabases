@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	testRole         = "test_role"
-	testUser         = "audit_user"
-	allRole          = "all"
-	auditAllConfig   = "ALL ALL"
-	emptyAuditConfig = ""
+	testRole            = "test_role"
+	testUser            = "audit_user"
+	allRole             = "all"
+	auditAllConfig      = "ALL ALL"
+	emptyAuditConfig    = ""
+	includedAuditConfig = "test_role ALL\nALL NONE"
 
 	invalidFilterConfig = "test_role SELECT"
 	encodedFalse        = "false"
@@ -70,7 +71,7 @@ func TestValidation(t *testing.T) {
 		valid        bool
 	}{
 		{"empty", emptyAuditConfig, true},
-		{"ordered rows", "test_role ALL\nALL NONE", true},
+		{"ordered rows", includedAuditConfig, true},
 		{"missing filter", testRole, false},
 		{"invalid filter", "test_role SELECT", false},
 		{"extra field", "test_role ALL extra", false},
@@ -171,7 +172,7 @@ func TestHookSemantics(t *testing.T) {
 func TestConfigureAndOnChange(t *testing.T) {
 	ctx := context.Background()
 	st := cluster.MakeTestingClusterSettings()
-	userAudit.Override(ctx, &st.SV, "test_role ALL\nALL NONE")
+	userAudit.Override(ctx, &st.SV, includedAuditConfig)
 	acl := &auditlogging.AuditConfigLock{Config: auditlogging.EmptyAuditConfig()}
 	auditlogging.ConfigureRoleBasedAuditClusterSettings(ctx, acl, st, &st.SV)
 	role := username.MakeSQLUsernameFromPreNormalizedString(testRole)
