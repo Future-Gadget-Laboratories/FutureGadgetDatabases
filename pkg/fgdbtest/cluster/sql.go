@@ -179,20 +179,6 @@ func supportedDistribution(distribution string) bool {
 	return distribution == "FGDb" || distribution == "OSS"
 }
 
-func hasField(text, label, want string) bool {
-	for _, line := range strings.Split(text, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), label) {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			return false
-		}
-		return fields[len(fields)-1] == want
-	}
-	return false
-}
-
 // RangeHealth sums unavailable and under-replicated range counts from node status.
 func (c *Cluster) RangeHealth(ctx context.Context, index int) (unavailable, under int, err error) {
 	n, err := c.node(index)

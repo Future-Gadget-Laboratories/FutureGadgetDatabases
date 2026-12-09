@@ -9,7 +9,8 @@ are not built here.
 During the distribution transition, the release verifier and test harness
 accept the exact values `FGDb` and `OSS`. This lets the candidate release
 identify as FGDb while rolling upgrades still check a pinned previous OSS
-binary; see [PAR-300](spec/PAR-300-enterprise-default.md).
+binary; see PAR-300 (`docs/fgdb/spec/PAR-300-enterprise-default.md`, added by
+the sibling docs PR).
 
 The workflow is `.github/workflows/fgdb-oss-release.yml`. It does not run on
 ordinary pushes or pull requests. Pushing `v23.2.15-oss` publishes that
