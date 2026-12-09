@@ -69,5 +69,9 @@ add_vector zero_iv_equivalence encrypt aes "${keys[0]}" - 616263 "$ct" - 'matche
 add_vector unaligned_error encrypt aes/pad:none "${keys[0]}" - 616263 - 'encrypt error: Encryption failed' 'PostgreSQL 16.15 message, captured 2026-12-09'
 add_vector bad_type encrypt des "${keys[0]}" - 616263 - 'Cannot use "des": No such cipher algorithm' 'message text from the PostgreSQL 16.15 capture for type foo, 2026-12-09'
 printf -v long_key '%066d' 0
-add_vector long_key_error encrypt aes "$long_key" - 616263 - 'invalid AES key length 33: key must be 1 to 32 bytes' 'message from implementation'
+norm=${long_key:0:64}
+hex_to_file 616263 "$tmp/in"
+openssl enc -aes-256-cbc -K "$norm" -iv "$zero_iv" -in "$tmp/in" -out "$tmp/ct"
+ct=$(file_hex "$tmp/ct")
+add_vector long_key_trunc encrypt aes "$long_key" - 616263 "$ct" - 'bytes after the first 32 are ignored'
 mv "$out" vectors.tsv

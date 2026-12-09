@@ -1,7 +1,8 @@
 # Capture date: 2026-12-09
 # Server: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 # Black-box psql VERBOSITY verbose against contrib/pgcrypto. ERROR lines are paired to cases.sql by the cases.sql line number.
-# Error cases only. Success-path observations are in docs/fgdb/features/pgcrypto.md.
+# Error cases only. AES success rows from the same date are in pg16-oracle-aes-success.tsv.
+# short_iv and key17 stay in pg16-oracle-success.tsv.
 # alt_key "-" calls func on data. Any other alt_key encrypts data with key, type, and iv, then calls func with alt_key.
 # iv_hex "-" is a nil IV. data is literal text unless it starts with hex:.
 id	func	type	key	alt_key	iv_hex	data	sqlstate	message	sql

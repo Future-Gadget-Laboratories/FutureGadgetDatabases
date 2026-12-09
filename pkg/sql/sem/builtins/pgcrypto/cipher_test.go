@@ -7,6 +7,7 @@ package pgcrypto
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
 	"encoding/hex"
 	"fmt"
 	"testing"
@@ -214,19 +215,45 @@ func TestCipherUnalignedNoPadding(t *testing.T) {
 	require.EqualError(t, err, fmt.Sprintf(decryptFailedFmt, fnDecrypt))
 }
 
-func TestCipherBadKeyLength(t *testing.T) {
-	_, err := encryptData([]byte("abc"), nil, nil, "aes")
-	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
-	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 0))
-	_, err = encryptData([]byte("abc"), make([]byte, 33), nil, "aes")
-	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
-	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 33))
-	_, err = decryptData(make([]byte, 16), make([]byte, 33), nil, "aes")
-	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 33))
-
-	// A 17-byte key is padded to 24 bytes, so it succeeds.
-	_, err = encryptData([]byte("abc"), make([]byte, 17), nil, "aes")
+// TestCipherKeyLengthAccepted checks the PostgreSQL 16.15 key rules: empty
+// becomes 16 zero bytes, short keys zero-pad to 16/24/32, and bytes after
+// the first 32 do not change the ciphertext.
+func TestCipherKeyLengthAccepted(t *testing.T) {
+	plain := []byte(pg16SamplePlain)
+	checks := []struct {
+		name string
+		key  []byte
+		same []byte
+	}{
+		{name: "empty", key: nil, same: make([]byte, aes.BlockSize)},
+		{name: "one", key: []byte{0x41}, same: append([]byte{0x41}, make([]byte, aes.BlockSize-1)...)},
+		{name: "sixteen", key: bytes.Repeat([]byte{0x41}, aes.BlockSize), same: bytes.Repeat([]byte{0x41}, aes.BlockSize)},
+		{name: "seventeen", key: bytes.Repeat([]byte{0x41}, 17), same: append(bytes.Repeat([]byte{0x41}, 17), make([]byte, aesKey192-17)...)},
+		{name: "twentyfour", key: bytes.Repeat([]byte{0x41}, aesKey192), same: bytes.Repeat([]byte{0x41}, aesKey192)},
+		{name: "twentyfive", key: bytes.Repeat([]byte{0x41}, 25), same: append(bytes.Repeat([]byte{0x41}, 25), make([]byte, aesKey256-25)...)},
+		{name: "thirtytwo", key: bytes.Repeat([]byte{0x41}, aesKey256), same: bytes.Repeat([]byte{0x41}, aesKey256)},
+		{name: "thirtythree", key: bytes.Repeat([]byte{0x41}, aesKey256+1), same: bytes.Repeat([]byte{0x41}, aesKey256)},
+		{name: "forty", key: bytes.Repeat([]byte{0x41}, 40), same: bytes.Repeat([]byte{0x41}, aesKey256)},
+	}
+	for _, tc := range checks {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := encryptData(plain, tc.key, nil, pg16SampleAES)
+			require.NoError(t, err)
+			want, err := encryptData(plain, tc.same, nil, pg16SampleAES)
+			require.NoError(t, err)
+			require.Equal(t, want, got)
+			round, err := decryptData(got, tc.key, nil, pg16SampleAES)
+			require.NoError(t, err)
+			require.Equal(t, plain, round)
+		})
+	}
+	tail := bytes.Repeat([]byte{0x41}, aesKey256+1)
+	tail[aesKey256] = 0x42
+	got, err := encryptData(plain, tail, nil, pg16SampleAES)
 	require.NoError(t, err)
+	want, err := encryptData(plain, bytes.Repeat([]byte{0x41}, aesKey256), nil, pg16SampleAES)
+	require.NoError(t, err)
+	require.Equal(t, want, got)
 }
 
 func TestCipherLongIVIsClipped(t *testing.T) {
@@ -245,12 +272,23 @@ func TestCipherLongIVIsClipped(t *testing.T) {
 
 func TestParseCipherType(t *testing.T) {
 	valid := map[string]cipherSpec{
-		"aes":              {pkcs: true},
-		"aes-cbc":          {pkcs: true},
-		"aes-cbc/pad:pkcs": {pkcs: true},
-		"aes/pad:pkcs":     {pkcs: true},
-		"aes/pad:none":     {pkcs: false},
-		"aes-cbc/pad:none": {pkcs: false},
+		"aes":                   {pkcs: true},
+		"aes-cbc":               {pkcs: true},
+		"aes-cbc/pad:pkcs":      {pkcs: true},
+		"aes/pad:pkcs":          {pkcs: true},
+		"aes/pad:none":          {pkcs: false},
+		"aes-cbc/pad:none":      {pkcs: false},
+		"AES":                   {pkcs: true},
+		"Aes-Cbc/Pad:PKCS":      {pkcs: true},
+		"aes/PAD:NONE":          {pkcs: false},
+		"rijndael":              {pkcs: true},
+		"rijndael-cbc":          {pkcs: true},
+		"RIJNDAEL-ECB":          {pkcs: true, ecb: true},
+		"rijndael-ecb/pad:none": {pkcs: false, ecb: true},
+		"aes-ecb":               {pkcs: true, ecb: true},
+		"aes-ecb/pad:pkcs":      {pkcs: true, ecb: true},
+		"aes-ecb/pad:none":      {pkcs: false, ecb: true},
+		"aes-ECB/PAD:NONE":      {pkcs: false, ecb: true},
 	}
 	for typ, want := range valid {
 		got, err := parseCipherType(typ)
@@ -261,10 +299,14 @@ func TestParseCipherType(t *testing.T) {
 	invalid := []string{
 		"",
 		"des",
-		"AES",
-		"aes-ecb",
+		"FOO",
+		"Aes/Pad:Zero",
+		"aes/pad:zero",
+		"aes/pad:p\u212acs", // the Kelvin sign is not ASCII k
 		"aes-",
+		"aes-cfb",
 		"aes-cbc-x",
+		"rijndael-cfb",
 		"aes/pad:x",
 		"aes/pad:",
 		"aes/pkcs",
