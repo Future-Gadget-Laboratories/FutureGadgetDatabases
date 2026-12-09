@@ -23,20 +23,27 @@ import (
 //go:embed conformance/pg16-oracle.tsv
 var pg16OracleTSV string
 
+//go:embed conformance/pg16-oracle-success.tsv
+var pg16OracleSuccessTSV string
+
 const (
-	pg16OracleHeader      = "id\tfunc\ttype\tkey\talt_key\tiv_hex\tdata\tsqlstate\tmessage\tsql"
-	pg16OracleColumnCount = 10
-	pg16OracleErrorRows   = 14
-	pg16CaptureDate       = "2026-12-09"
-	pg16ServerVersion     = "PostgreSQL 16.15"
-	pg16HexPrefix         = "hex:"
-	pg16SamplePlain       = "abc"
-	pg16SampleKey         = "key"
-	pg16SampleAES         = "aes"
-	pg16Absent            = "-"
-	// Ciphertexts from the 2026-12-09 PostgreSQL 16.15 capture for inputs FGDb already accepts.
-	pg16ShortIVCiphertext = "db5f149a7caf0cd275ca18c203a212c9"
-	pg16Key17Ciphertext   = "d39e26c48103528e0a5d9303c35820dc"
+	pg16OracleHeader             = "id\tfunc\ttype\tkey\talt_key\tiv_hex\tdata\tsqlstate\tmessage\tsql"
+	pg16OracleColumnCount        = 10
+	pg16OracleErrorRows          = 14
+	pg16OracleSuccessHeader      = "case-name\tdescription\texpected-hex"
+	pg16OracleSuccessColumnCount = 3
+	pg16OracleSuccessCases       = 2
+	pg16CaptureDate              = "2026-12-09"
+	pg16ServerVersion            = "PostgreSQL 16.15"
+	pg16HexPrefix                = "hex:"
+	pg16SamplePlain              = "abc"
+	pg16SampleKey                = "key"
+	pg16SampleAES                = "aes"
+	pg16Absent                   = "-"
+	// Case names in conformance/pg16-oracle-success.tsv. Ciphertexts were
+	// captured 2026-12-09 from PostgreSQL 16.15 for inputs FGDb already accepts.
+	pg16SuccessShortIV = "short_iv"
+	pg16SuccessKey17   = "key17"
 )
 
 // pg16OracleCase is one error row from the PostgreSQL 16.15 capture.
@@ -104,6 +111,56 @@ func loadPG16OracleCases(t *testing.T) []pg16OracleCase {
 	}
 	require.True(t, headerSeen)
 	return cases
+}
+
+// loadPG16OracleSuccess reads the captured success ciphertexts. Expected hex
+// lives in conformance/pg16-oracle-success.tsv (captured 2026-12-09 from
+// PostgreSQL 16.15), not in Go source.
+func loadPG16OracleSuccess(t *testing.T) map[string]string {
+	t.Helper()
+	require.Contains(t, pg16OracleSuccessTSV, pg16CaptureDate)
+	require.Contains(t, pg16OracleSuccessTSV, pg16ServerVersion)
+	var headerSeen bool
+	rows := make(map[string]string)
+	for _, line := range strings.Split(pg16OracleSuccessTSV, "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if !headerSeen {
+			require.Equal(t, pg16OracleSuccessHeader, line)
+			headerSeen = true
+			continue
+		}
+		fields := strings.Split(line, "\t")
+		require.Lenf(t, fields, pg16OracleSuccessColumnCount, "pg16 oracle success row %q", line)
+		name, description, expected := fields[0], fields[1], fields[2]
+		require.NotEmpty(t, name, "pg16 oracle success case-name is empty")
+		require.NotEmptyf(t, description, "pg16 oracle success description for %q is empty", name)
+		require.NotEmptyf(t, expected, "pg16 oracle success expected-hex for %q is empty", name)
+		decoded, err := hex.DecodeString(expected)
+		require.NoErrorf(t, err, "pg16 oracle success expected-hex for %q", name)
+		require.Lenf(t, decoded, 16, "pg16 oracle success expected-hex for %q", name)
+		_, dup := rows[name]
+		require.Falsef(t, dup, "duplicate pg16 oracle success case %q", name)
+		rows[name] = expected
+	}
+	require.True(t, headerSeen, "pg16 oracle success header is missing")
+	for _, name := range []string{pg16SuccessShortIV, pg16SuccessKey17} {
+		_, ok := rows[name]
+		require.Truef(t, ok, "missing pg16 oracle success row %q in conformance/pg16-oracle-success.tsv", name)
+	}
+	require.Len(t, rows, pg16OracleSuccessCases)
+	return rows
+}
+
+// pg16OracleSuccessHex returns the captured ciphertext for a success case.
+// A missing row fails the test; it is not skipped.
+func pg16OracleSuccessHex(t *testing.T, name string) string {
+	t.Helper()
+	rows := loadPG16OracleSuccess(t)
+	expected, ok := rows[name]
+	require.Truef(t, ok, "missing pg16 oracle success row %q in conformance/pg16-oracle-success.tsv", name)
+	return expected
 }
 
 func parsePG16OracleLine(line string) (pg16OracleCase, error) {
@@ -282,10 +339,10 @@ func TestPG16UnchangedCBCCiphertexts(t *testing.T) {
 	key := []byte(pg16SampleKey)
 	shortIV, err := EncryptIV(ctx, evalCtx, plain, key, bytes.Repeat([]byte{0}, 8), pg16SampleAES)
 	require.NoError(t, err)
-	require.Equal(t, pg16ShortIVCiphertext, hex.EncodeToString(shortIV))
+	require.Equal(t, pg16OracleSuccessHex(t, pg16SuccessShortIV), hex.EncodeToString(shortIV))
 	key17, err := Encrypt(ctx, evalCtx, plain, bytes.Repeat([]byte{0x41}, 17), pg16SampleAES)
 	require.NoError(t, err)
-	require.Equal(t, pg16Key17Ciphertext, hex.EncodeToString(key17))
+	require.Equal(t, pg16OracleSuccessHex(t, pg16SuccessKey17), hex.EncodeToString(key17))
 }
 
 func enabledPG16Eval(t *testing.T, ctx context.Context) *eval.Context {

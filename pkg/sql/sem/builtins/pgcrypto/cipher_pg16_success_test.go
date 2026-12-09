@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-//go:embed conformance/pg16-oracle-success.tsv
+//go:embed conformance/pg16-oracle-aes-success.tsv
 var pg16SuccessTSV string
 
 const (

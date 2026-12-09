@@ -1,0 +1,29 @@
+# Capture date: 2026-12-09
+# Server: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# Black-box psql VERBOSITY verbose against contrib/pgcrypto. Success rows only.
+# CASE name_aes_ecb_nopad_aligned and name_aes_cbc_nopad_aligned are omitted:
+# the 19-byte input is not a multiple of 16, and PostgreSQL returned SQLSTATE 39000.
+# key_hex is hex. An empty key_hex is a zero-length key.
+# iv_hex "-" is a nil IV. An empty iv_hex is a zero-length IV on encrypt_iv.
+# data is literal text unless it starts with hex:.
+# expected_hex is lowercase ciphertext.
+id	func	type	key_hex	iv_hex	data	expected_hex
+key_len_0	encrypt	aes		-	hello world 0123456789abcdef	e3eded8c225810270ac24b234c90a6f55f538bb4863d5838cea6466e64fde314
+key_len_16	encrypt	aes	41414141414141414141414141414141	-	hello world 0123456789abcdef	0380f69be7738288ccb950f2a8e31052d2d3033c9699d854bc4151f42d67494f
+key_len_32	encrypt	aes	4141414141414141414141414141414141414141414141414141414141414141	-	hello world 0123456789abcdef	70540a7a5350aafe36b9dfc5cf86c4ffc4883086f965c00ddbf46524716e75d9
+key_len_33	encrypt	aes	414141414141414141414141414141414141414141414141414141414141414141	-	hello world 0123456789abcdef	70540a7a5350aafe36b9dfc5cf86c4ffc4883086f965c00ddbf46524716e75d9
+key_len_40	encrypt	aes	41414141414141414141414141414141414141414141414141414141414141414141414141414141	-	hello world 0123456789abcdef	70540a7a5350aafe36b9dfc5cf86c4ffc4883086f965c00ddbf46524716e75d9
+key_len_33_differs_in_last_byte	encrypt	aes	414141414141414141414141414141414141414141414141414141414141414142	-	hello world 0123456789abcdef	70540a7a5350aafe36b9dfc5cf86c4ffc4883086f965c00ddbf46524716e75d9
+name_AES	encrypt	AES	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+name_aes	encrypt	aes	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+name_Aes_Cbc_PAD_PKCS	encrypt	Aes-Cbc/Pad:PKCS	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+name_rijndael	encrypt	rijndael	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+name_rijndael_cbc	encrypt	rijndael-cbc	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+name_aes_ecb	encrypt	aes-ecb	6b6579	-	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcf5213a52f25a36acaecfa96c036bf8eb
+ecb_iv_ignored	encrypt_iv	aes-ecb	6b6579	07070707070707070707070707070707	hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcf5213a52f25a36acaecfa96c036bf8eb
+ecb_two_identical_blocks	encrypt	aes-ecb/pad:none	6b6579	-	hex:6161616161616161616161616161616161616161616161616161616161616161	447b338f4ddf1f9e620e33a28761074c447b338f4ddf1f9e620e33a28761074c
+iv_len_0	encrypt_iv	aes	6b6579		hello world 0123456789abcdef	a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+iv_len_8	encrypt_iv	aes	6b6579	0707070707070707	hello world 0123456789abcdef	fe131aa1ab2964ac883ae2e617376c8e78d72e0eb62c86b9602a7580eb8440ed
+iv_len_16	encrypt_iv	aes	6b6579	07070707070707070707070707070707	hello world 0123456789abcdef	4b9e9d72f7582aa94f5a0a2c06f42516bf7ccd640040c9e6484fb3d5e05b2f6d
+iv_len_20	encrypt_iv	aes	6b6579	0707070707070707070707070707070707070707	hello world 0123456789abcdef	4b9e9d72f7582aa94f5a0a2c06f42516bf7ccd640040c9e6484fb3d5e05b2f6d
+iv_len_16_first16_of_20_same	encrypt_iv	aes	6b6579	070707070707070707070707070707070809	hello world 0123456789abcdef	4b9e9d72f7582aa94f5a0a2c06f42516bf7ccd640040c9e6484fb3d5e05b2f6d
