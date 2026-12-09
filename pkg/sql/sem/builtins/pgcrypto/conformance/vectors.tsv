@@ -131,4 +131,4 @@ iv40_dec	decrypt_iv	aes	000102030405060708090a0b0c0d0e0f	000102030405060708090a0
 zero_iv_equivalence	encrypt	aes	000102030405060708090a0b0c0d0e0f	-	616263	b08b1f809a035064420d1d754022ab55	-	matches encrypt_iv with zero IV
 unaligned_error	encrypt	aes/pad:none	000102030405060708090a0b0c0d0e0f	-	616263	-	encrypt error: Encryption failed	PostgreSQL 16.15 message, captured 2026-12-09
 bad_type	encrypt	des	000102030405060708090a0b0c0d0e0f	-	616263	-	Cannot use "des": No such cipher algorithm	message text from the PostgreSQL 16.15 capture for type foo, 2026-12-09
-long_key_error	encrypt	aes	000000000000000000000000000000000000000000000000000000000000000000	-	616263	-	invalid AES key length 33: key must be 1 to 32 bytes	message from implementation
+long_key_trunc	encrypt	aes	000000000000000000000000000000000000000000000000000000000000000000	-	616263	9379c179f64b7f21538d43ae6304838e	-	bytes after the first 32 are ignored

@@ -44,9 +44,10 @@ func init() {
 }
 
 const cipherSupportedCipherTypeInfo = "The cipher type must have the format `<algorithm>[-<mode>][/pad:<padding>]` where:\n" +
-	"* `<algorithm>` is `aes`\n" +
-	"* `<mode>` is `cbc` (default)\n" +
-	"* `<padding>` is `pkcs` (default) or `none`"
+	"* `<algorithm>` is `aes` or `rijndael`\n" +
+	"* `<mode>` is `cbc` (default) or `ecb`\n" +
+	"* `<padding>` is `pkcs` (default) or `none`\n" +
+	"Algorithm, mode, and padding names are case-insensitive. `ecb` ignores the IV."
 
 const cipherAvailabilityInfo = "This function is disabled by default. Set `feature.pgcrypto_ciphers.enabled` to true to enable it; calls return a CCL-required error when disabled."
 

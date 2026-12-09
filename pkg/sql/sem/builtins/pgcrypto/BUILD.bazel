@@ -21,10 +21,12 @@ go_test(
     name = "pgcrypto_test",
     srcs = [
         "cipher_pg16_oracle_test.go",
+        "cipher_pg16_success_test.go",
         "cipher_test.go",
         "cipher_vectors_test.go",
     ],
     embedsrcs = [
+        "conformance/pg16-oracle-success.tsv",
         "conformance/pg16-oracle.tsv",
         "conformance/vectors.tsv",
     ],

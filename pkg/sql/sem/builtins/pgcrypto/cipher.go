@@ -15,7 +15,7 @@ import (
 
 // SQL function names and failure text. Unknown cipher types stay SQLSTATE
 // 22023. Encrypt and decrypt failures use SQLSTATE 39000. The text does not
-// include key, plaintext, or ciphertext bytes. Key-length errors are unchanged.
+// include key, plaintext, or ciphertext bytes.
 // See docs/fgdb/features/pgcrypto.md.
 const (
 	fnEncrypt   = "encrypt"
@@ -28,57 +28,82 @@ const (
 	// encryptFailedFmt and decryptFailedFmt are the PostgreSQL 16.15 SQLSTATE 39000 texts.
 	encryptFailedFmt = "%s error: Encryption failed"
 	decryptFailedFmt = "%s error: Decryption failed"
-	// invalidKeyLenFmt stays the FGDb key-length text. PostgreSQL accepts other lengths.
-	invalidKeyLenFmt = "invalid AES key length %d: key must be 1 to 32 bytes"
+
+	cipherAlgoAES      = "aes"
+	cipherAlgoRijndael = "rijndael"
+	cipherModeCBC      = "cbc"
+	cipherModeECB      = "ecb"
+	cipherPadPKCS      = "pad:pkcs"
+	cipherPadNone      = "pad:none"
+
+	// aesKey192 and aesKey256 are the AES key sizes above one block.
+	aesKey192 = 24
+	aesKey256 = 32
 )
 
 // cipherSpec is the parsed form of a cipher type string of the form
-// <algorithm>[-<mode>][/pad:<padding>]. Only aes-cbc is implemented.
+// <algorithm>[-<mode>][/pad:<padding>]. aes and the rijndael alias are
+// accepted. The mode defaults to cbc; ecb is the other accepted mode.
+// Names are matched case-insensitively. Errors echo the original text.
 type cipherSpec struct {
 	// pkcs is true when PKCS#7 padding is applied; false means pad:none.
 	pkcs bool
+	// ecb selects AES-ECB. False selects AES-CBC. ECB ignores the IV.
+	ecb bool
 }
 
 // parseCipherType parses a cipher type string. "aes" alone means aes-cbc with
 // PKCS#7 padding.
 func parseCipherType(cipherType string) (cipherSpec, error) {
-	base, padding, hasPadding := strings.Cut(cipherType, "/")
+	folded := strings.ToLower(cipherType)
+	base, padding, hasPadding := strings.Cut(folded, "/")
 	algorithm, mode, hasMode := strings.Cut(base, "-")
-	if algorithm != "aes" || (hasMode && mode != "cbc") {
+	if !acceptedAlgorithm(algorithm) || !acceptedMode(mode, hasMode) || !acceptedPadding(padding, hasPadding) {
 		return cipherSpec{}, unsupportedCipherTypeError(cipherType)
 	}
-	spec := cipherSpec{pkcs: true}
-	if hasPadding {
-		switch padding {
-		case "pad:pkcs":
-			spec.pkcs = true
-		case "pad:none":
-			spec.pkcs = false
-		default:
-			return cipherSpec{}, unsupportedCipherTypeError(cipherType)
-		}
-	}
-	return spec, nil
+	return cipherSpec{
+		pkcs: padding != cipherPadNone,
+		ecb:  mode == cipherModeECB,
+	}, nil
 }
 
-// normalizeAESKey zero-pads a key of 1 to 32 bytes up to the next AES key
-// size (16, 24 or 32 bytes). Keys that are empty or longer than 32 bytes are
-// rejected.
-func normalizeAESKey(key []byte) ([]byte, error) {
-	var size int
+func acceptedAlgorithm(algorithm string) bool {
+	return algorithm == cipherAlgoAES || algorithm == cipherAlgoRijndael
+}
+
+func acceptedMode(mode string, hasMode bool) bool {
+	if !hasMode {
+		return true
+	}
+	return mode == cipherModeCBC || mode == cipherModeECB
+}
+
+func acceptedPadding(padding string, hasPadding bool) bool {
+	if !hasPadding {
+		return true
+	}
+	return padding == cipherPadPKCS || padding == cipherPadNone
+}
+
+// normalizeAESKey maps a key onto 16, 24, or 32 bytes. An empty key becomes
+// 16 zero bytes. Lengths 1–16, 17–24, and 25–32 are zero-padded to 16, 24,
+// and 32. A longer key keeps only its first 32 bytes. This matches the
+// PostgreSQL 16.15 capture. See docs/fgdb/features/pgcrypto.md.
+func normalizeAESKey(key []byte) []byte {
+	sized := key
+	size := aes.BlockSize
 	switch {
-	case len(key) == 0 || len(key) > 32:
-		return nil, pgerror.Newf(pgcode.InvalidParameterValue, invalidKeyLenFmt, len(key))
-	case len(key) <= 16:
-		size = 16
-	case len(key) <= 24:
-		size = 24
-	default:
-		size = 32
+	case len(key) > aesKey256:
+		sized = key[:aesKey256]
+		size = aesKey256
+	case len(key) > aesKey192:
+		size = aesKey256
+	case len(key) > aes.BlockSize:
+		size = aesKey192
 	}
 	padded := make([]byte, size)
-	copy(padded, key)
-	return padded, nil
+	copy(padded, sized)
+	return padded
 }
 
 // normalizeIV clips or zero-pads an IV to one AES block. A nil or empty IV
@@ -89,25 +114,42 @@ func normalizeIV(iv []byte) ([]byte, error) {
 	return padded, nil
 }
 
-// newAESCBC returns the block mode for the given key and IV. The key and IV
-// are normalized first, so the only remaining failure is an internal bug.
-func newAESCBC(key []byte, iv []byte, decrypt bool) (cipher.BlockMode, error) {
-	normKey, err := normalizeAESKey(key)
+// newAESBlock returns the AES block cipher for a normalized key.
+func newAESBlock(key []byte) (cipher.Block, error) {
+	block, err := aes.NewCipher(normalizeAESKey(key))
 	if err != nil {
 		return nil, err
 	}
+	return block, nil
+}
+
+// cryptECB encrypts or decrypts block-aligned input. Callers pass a multiple
+// of the AES block size. ECB does not use an IV.
+func cryptECB(block cipher.Block, dst, src []byte, decrypt bool) {
+	for offset := 0; offset < len(src); offset += aes.BlockSize {
+		end := offset + aes.BlockSize
+		if decrypt {
+			block.Decrypt(dst[offset:end], src[offset:end])
+			continue
+		}
+		block.Encrypt(dst[offset:end], src[offset:end])
+	}
+}
+
+// cryptCBC encrypts or decrypts with CBC. The IV is normalized first.
+func cryptCBC(block cipher.Block, iv, dst, src []byte, decrypt bool) error {
 	normIV, err := normalizeIV(iv)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	block, err := aes.NewCipher(normKey)
-	if err != nil {
-		return nil, err
-	}
+	var mode cipher.BlockMode
 	if decrypt {
-		return cipher.NewCBCDecrypter(block, normIV), nil
+		mode = cipher.NewCBCDecrypter(block, normIV)
+	} else {
+		mode = cipher.NewCBCEncrypter(block, normIV)
 	}
-	return cipher.NewCBCEncrypter(block, normIV), nil
+	mode.CryptBlocks(dst, src)
+	return nil
 }
 
 // pkcs7Pad appends PKCS#7 padding. A full block of padding is added when the
@@ -149,42 +191,63 @@ func invalidPKCS7Padding(data []byte) bool {
 	return diff != 0
 }
 
-// encryptData encrypts data with AES-CBC. A nil iv means the all-zero IV.
+// encryptData encrypts data. A nil iv is the all-zero IV for CBC. ECB ignores iv.
 func encryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
 	return encryptNamed(fnEncrypt, data, key, iv, cipherType)
 }
 
-// encryptNamed encrypts data with AES-CBC. builtin selects the SQLSTATE 39000
-// message when pad:none cannot cover the input. See docs/fgdb/features/pgcrypto.md.
+// encryptNamed encrypts data. builtin selects the SQLSTATE 39000 message when
+// pad:none cannot cover the input. See docs/fgdb/features/pgcrypto.md.
 func encryptNamed(builtin string, data, key, iv []byte, cipherType string) ([]byte, error) {
 	spec, err := parseCipherType(cipherType)
 	if err != nil {
 		return nil, err
 	}
-	plaintext := data
-	if spec.pkcs {
-		plaintext = pkcs7Pad(data)
-	} else if len(data)%aes.BlockSize != 0 {
-		return nil, encryptionFailedError(builtin)
-	}
-	mode, err := newAESCBC(key, iv, false /* decrypt */)
+	plaintext, err := plainForEncrypt(data, spec.pkcs, builtin)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]byte, len(plaintext))
-	mode.CryptBlocks(out, plaintext)
+	return cryptBlocks(key, iv, spec.ecb, false /* decrypt */, plaintext)
+}
+
+// plainForEncrypt applies PKCS#7 when requested. pad:none requires a multiple
+// of the AES block size.
+func plainForEncrypt(data []byte, pkcs bool, builtin string) ([]byte, error) {
+	if pkcs {
+		return pkcs7Pad(data), nil
+	}
+	if len(data)%aes.BlockSize != 0 {
+		return nil, encryptionFailedError(builtin)
+	}
+	return data, nil
+}
+
+// cryptBlocks applies AES-ECB or AES-CBC. ecb true ignores iv.
+func cryptBlocks(key, iv []byte, ecb bool, decrypt bool, input []byte) ([]byte, error) {
+	block, err := newAESBlock(key)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, len(input))
+	if ecb {
+		cryptECB(block, out, input, decrypt)
+		return out, nil
+	}
+	if err := cryptCBC(block, iv, out, input, decrypt); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
-// decryptData decrypts data with AES-CBC. A nil iv means the all-zero IV.
-// Note that CBC without a MAC is malleable; this matches the PostgreSQL raw
-// cipher functions and does not authenticate the ciphertext.
+// decryptData decrypts data. A nil iv is the all-zero IV for CBC. ECB ignores
+// iv. CBC without a MAC is malleable; this matches the PostgreSQL raw cipher
+// functions and does not authenticate the ciphertext.
 func decryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
 	return decryptNamed(fnDecrypt, data, key, iv, cipherType)
 }
 
-// decryptNamed decrypts data with AES-CBC. builtin selects the SQLSTATE 39000
-// message for alignment and PKCS#7 failures. See docs/fgdb/features/pgcrypto.md.
+// decryptNamed decrypts data. builtin selects the SQLSTATE 39000 message for
+// alignment and PKCS#7 failures. See docs/fgdb/features/pgcrypto.md.
 func decryptNamed(builtin string, data, key, iv []byte, cipherType string) ([]byte, error) {
 	spec, err := parseCipherType(cipherType)
 	if err != nil {
@@ -193,16 +256,14 @@ func decryptNamed(builtin string, data, key, iv []byte, cipherType string) ([]by
 	if len(data)%aes.BlockSize != 0 {
 		return nil, decryptionFailedError(builtin)
 	}
-	mode, err := newAESCBC(key, iv, true /* decrypt */)
+	out, err := cryptBlocks(key, iv, spec.ecb, true /* decrypt */, data)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]byte, len(data))
-	mode.CryptBlocks(out, data)
-	if spec.pkcs {
-		return pkcs7Unpad(out, builtin)
+	if !spec.pkcs {
+		return out, nil
 	}
-	return out, nil
+	return pkcs7Unpad(out, builtin)
 }
 
 // cipherCCLRequiredError is the error returned by the cipher builtins when

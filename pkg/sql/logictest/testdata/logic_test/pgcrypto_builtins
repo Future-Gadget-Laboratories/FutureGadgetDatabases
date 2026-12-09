@@ -412,13 +412,112 @@ SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes') = encrypt('abc'::BYTES, 'key':
 ----
 true
 
+# PostgreSQL 16.15 success capture, 2026-12-09. Plaintext is 31 bytes.
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, ''::BYTES, 'aes'), 'hex')
+----
+e3eded8c225810270ac24b234c90a6f55f538bb4863d5838cea6466e64fde314
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 16), 'hex'), 'aes'), 'hex')
+----
+0380f69be7738288ccb950f2a8e31052d2d3033c9699d854bc4151f42d67494f
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 32), 'hex'), 'aes'), 'hex')
+----
+70540a7a5350aafe36b9dfc5cf86c4ffc4883086f965c00ddbf46524716e75d9
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 33), 'hex'), 'aes') = encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 32), 'hex'), 'aes')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 40), 'hex'), 'aes') = encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 32), 'hex'), 'aes')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 32) || '42', 'hex'), 'aes') = encrypt('hello world 0123456789abcdef'::BYTES, decode(repeat('41', 32), 'hex'), 'aes')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'AES'), 'hex')
+----
+a57cddeaf8fe13a8df9109f89f74d1bcc3bf80420416fbea4f83981127c0ffec
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'Aes-Cbc/Pad:PKCS') = encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes') AND encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'rijndael') = encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes') AND encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'rijndael-cbc') = encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes-ecb'), 'hex')
+----
+a57cddeaf8fe13a8df9109f89f74d1bcf5213a52f25a36acaecfa96c036bf8eb
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, decode(repeat('07', 16), 'hex'), 'aes-ecb') = encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes-ecb')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt(decode(repeat('61', 32), 'hex'), 'key'::BYTES, 'aes-ecb/pad:none'), 'hex')
+----
+447b338f4ddf1f9e620e33a28761074c447b338f4ddf1f9e620e33a28761074c
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT decrypt(encrypt('hello ecb'::BYTES, 'key'::BYTES, 'aes-ecb'), 'key'::BYTES, 'aes-ecb') = 'hello ecb'::BYTES
+----
+true
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, ''::BYTES, 'aes') = encrypt('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, 'aes')
+----
+true
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, decode(repeat('07', 8), 'hex'), 'aes'), 'hex')
+----
+fe131aa1ab2964ac883ae2e617376c8e78d72e0eb62c86b9602a7580eb8440ed
+
+skipif config 3node-tenant-default-configs
+query T
+SELECT encode(encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, decode(repeat('07', 16), 'hex'), 'aes'), 'hex')
+----
+4b9e9d72f7582aa94f5a0a2c06f42516bf7ccd640040c9e6484fb3d5e05b2f6d
+
+skipif config 3node-tenant-default-configs
+query B
+SELECT encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, decode(repeat('07', 20), 'hex'), 'aes') = encrypt_iv('hello world 0123456789abcdef'::BYTES, 'key'::BYTES, decode(repeat('07', 16), 'hex'), 'aes')
+----
+true
+
 skipif config 3node-tenant-default-configs
 statement error pgcode 22023 Cannot use "des": No such cipher algorithm
 SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'des')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 Cannot use "aes-ecb": No such cipher algorithm
-SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes-ecb')
+query T
+SELECT encode(encrypt('abc'::BYTES, 'key'::BYTES, 'aes-ecb'), 'hex')
+----
+db5f149a7caf0cd275ca18c203a212c9
 
 skipif config 3node-tenant-default-configs
 statement error pgcode 22023 Cannot use "aes/pad:x": No such cipher algorithm
@@ -437,6 +536,10 @@ statement error pgcode 22023 Cannot use "aes/pad:zero": No such cipher algorithm
 SELECT encrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes/pad:zero')
 
 skipif config 3node-tenant-default-configs
+statement error pgcode 22023 Cannot use "AES/pad:zero": No such cipher algorithm
+SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'AES/pad:zero')
+
+skipif config 3node-tenant-default-configs
 statement error pgcode 39000 encrypt error: Encryption failed
 SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes/pad:none')
 
@@ -445,12 +548,24 @@ statement error pgcode 39000 encrypt_iv error: Encryption failed
 SELECT encrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes/pad:none')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 invalid AES key length 33: key must be 1 to 32 bytes
-SELECT encrypt('abc'::BYTES, '0123456789abcdef0123456789abcdef0'::BYTES, 'aes')
+query B
+SELECT encrypt('abc'::BYTES, '0123456789abcdef0123456789abcdef0'::BYTES, 'aes') = encrypt('abc'::BYTES, '0123456789abcdef0123456789abcdef'::BYTES, 'aes')
+----
+true
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 invalid AES key length 0: key must be 1 to 32 bytes
-SELECT encrypt('abc'::BYTES, ''::BYTES, 'aes')
+query T
+SELECT encode(encrypt('abc'::BYTES, ''::BYTES, 'aes'), 'hex')
+----
+976a995f94cf4c1e24b6e2fb067e7a69
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 encrypt error: Encryption failed
+SELECT encrypt('hello world 0123456'::BYTES, 'key'::BYTES, 'aes-ecb/pad:none')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 encrypt error: Encryption failed
+SELECT encrypt('hello world 0123456'::BYTES, 'key'::BYTES, 'aes-cbc/pad:none')
 
 skipif config 3node-tenant-default-configs
 statement error pgcode 39000 decrypt error: Decryption failed
