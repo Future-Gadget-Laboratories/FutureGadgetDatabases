@@ -173,6 +173,16 @@ func TestBankRejectsNoTransfers(t *testing.T) {
 	requireText(t, CheckConservation(ops, cfg), cannotRun)
 }
 
+func TestBankRejectsReversedOperationTime(t *testing.T) {
+	cfg := pairCfg(time.Second)
+	ops := []Op{
+		transferAt(0, 1, 1, 3, 2, labels.ResultOK),
+		readAt([]int64{9, 11}, 4, 5),
+	}
+	requireText(t, CheckHistory(ops, cfg), "return time is before the call")
+	requireText(t, CheckConservation(ops, cfg), "return time is before the call")
+}
+
 func TestBankUnknownOutcomeBothBranches(t *testing.T) {
 	cfg := pairCfg(time.Second)
 	base := transferAt(0, 1, 1, 1, 2, labels.ResultOK)
@@ -184,6 +194,21 @@ func TestBankUnknownOutcomeBothBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireIllegal(t, CheckHistory([]Op{base, unknown, readAt([]int64{0, 20}, 5, 6)}, cfg))
+}
+
+func TestBankUnknownReadKeepsState(t *testing.T) {
+	cfg := pairCfg(time.Second)
+	first := transferAt(0, 1, 1, 1, 2, labels.ResultOK)
+	unknownRead := Op{
+		Kind: labels.KindRead, CallNS: 3, ReturnNS: 4, Result: labels.ResultUnknown,
+	}
+	second := transferAt(1, 0, 2, 5, 6, labels.ResultOK)
+	valid := []Op{first, unknownRead, second, readAt([]int64{11, 9}, 7, 8)}
+	if err := CheckHistory(valid, cfg); err != nil {
+		t.Fatal(err)
+	}
+	invalid := []Op{first, unknownRead, second, readAt([]int64{10, 10}, 7, 8)}
+	requireIllegal(t, CheckHistory(invalid, cfg))
 }
 
 func TestBankTimeoutIsError(t *testing.T) {
@@ -311,6 +336,22 @@ func TestModelInitRejectsOverflow(t *testing.T) {
 	states, ok := got.([]interface{})
 	if !ok || len(states) != 0 {
 		t.Fatalf("init %#v", got)
+	}
+}
+
+func TestModelInitRejectsValuesBelowMinimum(t *testing.T) {
+	for _, tc := range []struct {
+		accounts int
+		initial  int64
+	}{
+		{accounts: minAccounts - 1, initial: minInitial},
+		{accounts: minAccounts, initial: minInitial - 1},
+	} {
+		got := Model(tc.accounts, tc.initial).Init()
+		states, ok := got.([]interface{})
+		if !ok || len(states) != 0 {
+			t.Fatalf("Model(%d, %d).Init() = %#v", tc.accounts, tc.initial, got)
+		}
 	}
 }
 
@@ -494,6 +535,14 @@ func TestModelStepReadMismatch(t *testing.T) {
 	oneState(t, got, state)
 	other := applyStep(t, state, opIn{Kind: labels.KindRead}, opOut{Result: labels.ResultFail, Balances: state})
 	wantSuccessors(t, other, 0)
+}
+
+func TestModelStepUnknownReadKeepsState(t *testing.T) {
+	state := []int64{10, 10}
+	unknown := applyStep(t, state, opIn{Kind: labels.KindRead}, opOut{Result: labels.ResultUnknown})
+	oneState(t, unknown, state)
+	failed := applyStep(t, state, opIn{Kind: labels.KindRead}, opOut{Result: labels.ResultFail})
+	wantSuccessors(t, failed, 0)
 }
 
 func TestModelStepStateUntouched(t *testing.T) {

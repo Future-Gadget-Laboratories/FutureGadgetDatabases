@@ -461,6 +461,11 @@ func guardHistory(ops []Op) error {
 	if !hasResult(ops, kindTransfer, labels.ResultOK) {
 		return refuseHistory("history has no successful transfer")
 	}
+	for _, op := range ops {
+		if op.ReturnNS < op.CallNS {
+			return refuseHistory("return time is before the call")
+		}
+	}
 	return nil
 }
 
@@ -535,6 +540,10 @@ func Model(accounts int, initial int64) porcupine.Model {
 	spec := porcupine.NondeterministicModel{
 		Init: func() []interface{} {
 			// No initial state when Initial*Accounts does not fit in int64.
+			// Reject values below the configuration minimums as well.
+			if accounts < minAccounts || initial < minInitial {
+				return nil
+			}
 			if _, err := totalBalance(Config{Accounts: accounts, Initial: initial}); err != nil {
 				return nil
 			}
@@ -602,6 +611,9 @@ func stepBalances(state []int64, in opIn, out opOut) []interface{} {
 }
 
 func stepRead(state []int64, out opOut) []interface{} {
+	if out.Result == labels.ResultUnknown {
+		return []interface{}{cloneBalances(state)}
+	}
 	if out.Result != labels.ResultOK {
 		return nil
 	}

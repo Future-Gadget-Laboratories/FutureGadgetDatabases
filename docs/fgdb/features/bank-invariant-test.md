@@ -13,7 +13,7 @@ DB-3 Stage 3 in the FGDb build plan: "Porcupine bank-invariant test under `pkg/f
 
 ## How it works
 
-Each client repeatedly picks a pair of accounts and an amount from a seeded SplitMix64 generator and calls `Transfer`, or calls `ReadAll`. The driver records the call time, return time, input and output of every operation. A transfer that fails for insufficient funds is recorded as `fail` and must leave state unchanged. Any other error is recorded as `unknown` and the model allows both outcomes. The history is then given to the vendored Porcupine checker with a sequential model: state is the balance vector; a transfer moves `amount` from one account to another if the source has enough; a read must return exactly the current vector. Separately, every successful read must sum to `N * initial` and contain no negative balance. `totalBalance` multiplies those two values with an overflow check. The conservation sum and the model credit use checked addition. An overflow is an error, or no model successor. Values do not wrap.
+Each client repeatedly picks a pair of accounts and an amount from a seeded SplitMix64 generator and calls `Transfer`, or calls `ReadAll`. The driver records the call time, return time, input and output of every operation. A transfer that fails for insufficient funds is recorded as `fail` and must leave state unchanged. Any other error is recorded as `unknown` and the model allows both outcomes. An unknown read leaves the state unchanged; failed reads are rejected. The history is then given to the vendored Porcupine checker with a sequential model: state is the balance vector; a transfer moves `amount` from one account to another if the source has enough; a successful read must return exactly the current vector. Separately, every successful read must sum to `N * initial` and contain no negative balance. `totalBalance` multiplies those two values with an overflow check. The conservation sum and the model credit use checked addition. An overflow is an error, or no model successor. Values do not wrap.
 
 ## How the tests prove it
 
@@ -50,7 +50,7 @@ Each client repeatedly picks a pair of accounts and an amount from a seeded Spli
 
 No settings and no feature gate. The test does not change database behavior.
 
-`Config.validate` accepts accounts from 2 to 16, clients from 1 to 8, operations per client from 1 to 64, an initial balance from 1 to 1,048,576 (`2^20`), and a checker timeout greater than zero up through one minute. A value outside that range returns `bank config: <field> <value>`. `Run` returns that error before it starts a client goroutine. The caps are there because Porcupine's search is exponential in the history length (`clients × ops`, at most 512) and in the number of distinct balance vectors. `16 * (1 << 20) + 1`, the largest forced overdraft under those caps, fits in int64.
+`Config.validate` accepts accounts from 2 to 16, clients from 1 to 8, operations per client from 1 to 64, an initial balance from 1 to 1,048,576 (`2^20`), and a checker timeout greater than zero up through one minute. A value outside that range returns `bank config: <field> <value>`. `Run` returns that error before it starts a client goroutine. `Model.Init` also returns no initial state for accounts or initial balances below their minimums, or when the total does not fit in int64. The caps are there because Porcupine's search is exponential in the history length (`clients × ops`, at most 512) and in the number of distinct balance vectors. `16 * (1 << 20) + 1`, the largest forced overdraft under those caps, fits in int64.
 
 `totalBalance` multiplies `Initial` by `Accounts` with `bits.Mul64`. `overdraft`, `CheckConservation`, and `Model` initialization use it. A product that does not fit returns an error whose text starts with `bank config`. `addInt64` checks the conservation sum and the model credit before adding. `subInt64` checks the debit. Overflow does not wrap: conservation returns an error, and the model returns no successor.
 
@@ -62,11 +62,13 @@ Each client draws its calls from a local SplitMix64 value seeded from `Config.Se
 | --- | --- | --- |
 | Concurrent transfers between N accounts | `bank.go` `Run` | `TestBankLinearizableConcurrentTransfers` |
 | History is linearizable | `bank.go` `CheckHistory`, `Model` | `TestBankLinearizableConcurrentTransfers`, `TestModelStep*` |
+| Operation return time is not before its call time | `bank.go` `guardHistory` | `TestBankRejectsReversedOperationTime` |
 | Total balance constant | `bank.go` `CheckConservation` | `TestBankConservationEveryRead` |
 | Checker can fail | negative-control banks in `memory_test.go` | `TestBankDetectsTornTransfer`, `TestBankDetectsLostUpdate`, `TestStaleReadRejected` |
 | Never vacuously passes | `bank.go` `CheckHistory` | `TestBankRejectsEmptyHistory`, `TestBankRejectsNoReads` |
-| Unknown outcomes handled | `bank.go` `Model` | `TestBankUnknownOutcomeBothBranches` |
+| Unknown transfer outcomes handled; unknown reads leave state unchanged and failed reads are rejected | `bank.go` `Model`, `stepRead` | `TestBankUnknownOutcomeBothBranches`, `TestBankUnknownReadKeepsState`, `TestModelStepUnknownReadKeepsState` |
 | Config caps, and `Run` does not start work when the config is rejected | `bank.go` `validate`, `Run` | `TestConfigUpperBounds`, `TestConfigRejected` |
+| Model rejects account and initial values below the minimums | `bank.go` `Model` | `TestModelInitRejectsValuesBelowMinimum` |
 | `Initial * Accounts` does not wrap | `bank.go` `totalBalance` | `TestTotalBalanceOverflow`, `TestModelInitRejectsOverflow` |
 | Conservation sum does not wrap | `bank.go` `sumBalances` | `TestConservationSumOverflow` |
 | Model credit does not wrap | `bank.go` `transferOK` | `TestTransferCreditNoSuccessor` |
@@ -74,7 +76,7 @@ Each client draws its calls from a local SplitMix64 value seeded from `Config.Se
 
 ## Test evidence
 
-Go 1.22.2 ran these commands on 2026-12-09 at head `c42a7108`. The module asks for Go 1.21. No test was skipped. `gofmt` and `go vet` were clean. There are 27 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants`.
+Go 1.22.2 ran these commands on 2026-12-09 at head `c42a7108`. The module asks for Go 1.21. No test was skipped. `gofmt` and `go vet` were clean. There were 27 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants` at that head.
 
 - `gofmt -l pkg/fgdbtest/invariants/bank` — no output.
 - `go vet ./pkg/fgdbtest/invariants/bank/ ./pkg/fgdbtest/invariants/` — exit 0, no findings.
@@ -82,6 +84,14 @@ Go 1.22.2 ran these commands on 2026-12-09 at head `c42a7108`. The module asks f
 - `go test -race -count=3 ./pkg/fgdbtest/invariants/bank/` — `ok`, 1.132s. The same 27 tests, three times, with the race detector.
 - `go test -count=1 -timeout 120s -v ./pkg/fgdbtest/invariants/` — `ok`, 0.010s. 6 tests, all `PASS`.
 - `go test ./pkg/fgdbtest/invariants/` — `ok`, 0.010s.
+
+For the unknown-read, initial-model-bound, and operation-time fixes, the updated packages contain 31 bank tests and 6 register-invariant tests. Go 1.22.2 ran these checks from the repository root on 2026-12-09:
+
+- `gofmt -l pkg/fgdbtest/invariants/bank/bank.go pkg/fgdbtest/invariants/bank/bank_test.go` — no output.
+- `GOCACHE=/tmp/fgdb-go-cache-61 go vet ./pkg/fgdbtest/invariants/...` — exit 0, no findings.
+- `GOCACHE=/tmp/fgdb-go-cache-61 go test -race -count=1 ./pkg/fgdbtest/invariants/...` — both packages passed.
+- `gitleaks detect --no-git --source <temporary copy of changed files> --redact` — no leaks found.
+- `bash fgdb/test/run.sh pr` — could not run: the runner's allowlisted environment omits `GOCACHE`, so Go tried to write to the machine's read-only default build cache.
 
 On the build host at 11:36 AM MT on 2026-12-09, `bazel test //pkg/fgdbtest/invariants/bank:bank_test //pkg/fgdbtest/invariants:invariants_test` passed both targets at head `c42a7108`.
 
@@ -112,7 +122,7 @@ In-memory reference only; no live cluster, no kill/restart, partition and disk f
 - **FGDB-RES-1.** `validate` rejects accounts above 16, clients above 8, operations per client above 64, an initial balance above 1,048,576, and a checker timeout above one minute. `TestConfigUpperBounds` covers each cap and each cap+1. `Run` returns the config error before `launch.start`, and the rejected runs leave the bank uncalled. `Run` joins every client goroutine and returns when `ctx` is canceled (`TestRunStopsOnCancel`).
 - **FGDB-GATE-1.** Not applicable. The package is test-only and adds no database setting. Behavior of the database binary is unchanged.
 - **FGDB-LICENSE-1.** Each new Go file has the Apache-2.0 header. Nothing under `pkg/ccl` is read or imported. No Cockroach Community License (CCL), Cockroach Source License (CSL), or Business Source License (BSL) source was copied. The vendored Porcupine tree is unchanged. The generator step is a Go reimplementation of Sebastiano Vigna's public-domain SplitMix64 (`https://prng.di.unimi.it/splitmix.c`).
-- **FGDB-TEST-1.** Tests are `bank_test.go` and `memory_test.go` next to `bank.go`. `//pkg/fgdbtest/invariants/bank:bank_test` is in the `pr_tier` suite. The `go_library` and `go_test` targets set `testonly = True`.
+- **FGDB-TEST-1.** Tests are `bank_test.go` and `memory_test.go` next to `bank.go`. The bank package is included in all four Go UNIT tiers in `fgdb/test/tiers/`. `//pkg/fgdbtest/invariants/bank:bank_test` is in the `pr_tier` suite. The `go_library` and `go_test` targets set `testonly = True`.
 - **FGDB-DOC-1.** This page is the feature doc. The package comment and the exported docs in `bank.go` link to `docs/fgdb/features/bank-invariant-test.md`. The table above maps each requirement to code and a test. The commands and results are in Test evidence. `docs/fgdb/features/README.md` is not on this branch, so no index entry was added.
 - **FGDB-SONAR-1.** EasyScan at `c42a7108` covered the six files changed from `main` (Sonar, semgrep, and gitleaks). Sonar reported 0 issues, so the new-issue count against `main` in that scope is 0, and `open_count` is 0. The MAJOR+ severity gate passed. semgrep reported 0 findings. The earlier MAJOR `go.lang.security.audit.crypto.math_random.math-random-used` on `bank.go` is gone because `math/rand` was replaced by the local SplitMix64 generator, which is not `crypto/rand`. gitleaks reported 0. Functions stay small, parameters stay at or below seven, and repeated literals are named. No JavaScript sort was added.
 - **FGDB-COMMENT-1.** New comments state the monotonic clock, the forced overdraft, the withheld credit, the stale debit, the resource caps, the checked product, and the SplitMix64 seed mix. No existing comment was removed or rewritten.
