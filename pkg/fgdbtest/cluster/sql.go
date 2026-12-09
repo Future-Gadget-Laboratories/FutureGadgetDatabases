@@ -38,6 +38,8 @@ func (c *Cluster) Exec(ctx context.Context, index int, args ...string) (string, 
 }
 
 func (c *Cluster) run(ctx context.Context, binary string, args []string) (string, error) {
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, args...)
 	if err := c.applyEnv(cmd); err != nil {
 		return "", err
@@ -59,6 +61,8 @@ func (c *Cluster) runStart(ctx context.Context, n Node, args []string) error {
 		return err
 	}
 	defer logFile.Close()
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, n.Binary, args...)
 	if err := c.applyEnv(cmd); err != nil {
 		return err
@@ -131,6 +135,8 @@ func RequireDistribution(ctx context.Context, binary, expectGo, want string) err
 }
 
 func verifyVersion(ctx context.Context, binary, expectGo, wantDistribution string) error {
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, "version")
 	env, err := ProcessEnv(binary)
 	if err != nil {
