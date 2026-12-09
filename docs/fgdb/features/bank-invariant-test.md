@@ -74,7 +74,7 @@ Each client draws its calls from a local SplitMix64 value seeded from `Config.Se
 
 ## Test evidence
 
-Go 1.22.2 ran these commands on 2026-12-09. The module asks for Go 1.21. No test was skipped. There are 27 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants`.
+Go 1.22.2 ran these commands on 2026-12-09 at head `c42a7108`. The module asks for Go 1.21. No test was skipped. `gofmt` and `go vet` were clean. There are 27 tests in `pkg/fgdbtest/invariants/bank` and 6 tests in `pkg/fgdbtest/invariants`.
 
 - `gofmt -l pkg/fgdbtest/invariants/bank` — no output.
 - `go vet ./pkg/fgdbtest/invariants/bank/ ./pkg/fgdbtest/invariants/` — exit 0, no findings.
@@ -83,7 +83,15 @@ Go 1.22.2 ran these commands on 2026-12-09. The module asks for Go 1.21. No test
 - `go test -count=1 -timeout 120s -v ./pkg/fgdbtest/invariants/` — `ok`, 0.010s. 6 tests, all `PASS`.
 - `go test ./pkg/fgdbtest/invariants/` — `ok`, 0.010s.
 
-`bazel test //pkg/fgdbtest/invariants/bank:bank_test` was not run. EasyScan (Sonar, semgrep, gitleaks) was not run for this change. `staticcheck` was not installed, so it was not run.
+On the build host at 11:36 AM MT on 2026-12-09, `bazel test //pkg/fgdbtest/invariants/bank:bank_test //pkg/fgdbtest/invariants:invariants_test` passed both targets at head `c42a7108`.
+
+EasyScan at `c42a7108` was scoped to the six files changed from `main`: `docs/fgdb/features/bank-invariant-test.md`, `pkg/fgdbtest/BUILD.bazel`, `pkg/fgdbtest/invariants/bank/BUILD.bazel`, `pkg/fgdbtest/invariants/bank/bank.go`, `pkg/fgdbtest/invariants/bank/bank_test.go`, and `pkg/fgdbtest/invariants/bank/memory_test.go`. It ran Sonar, semgrep, and gitleaks. Sonar reported 0 issues. semgrep reported 0 findings. The earlier semgrep MAJOR `go.lang.security.audit.crypto.math_random.math-random-used` on `bank.go` is gone because `math/rand` was replaced by the local SplitMix64 generator. gitleaks reported 0. The MAJOR+ severity gate passed, and `open_count` is 0.
+
+`staticcheck` was not installed, so it was not run.
+
+GitHub Actions [FGDB checks run 48375842441](https://github.com/Future-Gadget-Laboratories/FutureGadgetDatabases/actions/runs/48375842441) on `c42a7108` (2026-12-09, started 11:36 AM MT) is green for all six jobs: actionlint, ShellCheck, gofmt and go vet, pr tier, fgdb-backup unit and script tests, and the CCL and CSL boundary.
+
+Codex Luna review r1 of `1c3ff8ba` was NEEDS-FIX for bounds, overflow, and Sonar. Those items were fixed in `73f9a09d`. Claude Sonnet 5.5 reviewed `73f9a09d` and approved it, with one low fix landed in `c42a7108`: decorrelated SplitMix64 client streams. The builder check of that fix was OK.
 
 ## Limitations and differences
 
@@ -93,6 +101,7 @@ In-memory reference only; no live cluster, no kill/restart, partition and disk f
 
 - 2026-12-02: piece 1 (reference bank + checker).
 - 2026-12-09: upper bounds, checked int64 arithmetic, and a seeded SplitMix64 generator.
+- 2026-12-09: recorded build-host Bazel, EasyScan, and FGDB checks results for `c42a7108`.
 
 ## Coding rules check
 
@@ -105,5 +114,5 @@ In-memory reference only; no live cluster, no kill/restart, partition and disk f
 - **FGDB-LICENSE-1.** Each new Go file has the Apache-2.0 header. Nothing under `pkg/ccl` is read or imported. No Cockroach Community License (CCL), Cockroach Source License (CSL), or Business Source License (BSL) source was copied. The vendored Porcupine tree is unchanged. The generator step is a Go reimplementation of Sebastiano Vigna's public-domain SplitMix64 (`https://prng.di.unimi.it/splitmix.c`).
 - **FGDB-TEST-1.** Tests are `bank_test.go` and `memory_test.go` next to `bank.go`. `//pkg/fgdbtest/invariants/bank:bank_test` is in the `pr_tier` suite. The `go_library` and `go_test` targets set `testonly = True`.
 - **FGDB-DOC-1.** This page is the feature doc. The package comment and the exported docs in `bank.go` link to `docs/fgdb/features/bank-invariant-test.md`. The table above maps each requirement to code and a test. The commands and results are in Test evidence. `docs/fgdb/features/README.md` is not on this branch, so no index entry was added.
-- **FGDB-SONAR-1.** EasyScan was not run for this change, so a new-issue count against `main` is not claimed here. The `math/rand` import at `bank.go` that semgrep `go.lang.security.audit.crypto.math_random.math-random-used` reported is removed. The replacement generator is local and is not `crypto/rand`. Functions stay small, parameters stay at or below seven, and repeated literals are named. No JavaScript sort was added.
+- **FGDB-SONAR-1.** EasyScan at `c42a7108` covered the six files changed from `main` (Sonar, semgrep, and gitleaks). Sonar reported 0 issues, so the new-issue count against `main` in that scope is 0, and `open_count` is 0. The MAJOR+ severity gate passed. semgrep reported 0 findings. The earlier MAJOR `go.lang.security.audit.crypto.math_random.math-random-used` on `bank.go` is gone because `math/rand` was replaced by the local SplitMix64 generator, which is not `crypto/rand`. gitleaks reported 0. Functions stay small, parameters stay at or below seven, and repeated literals are named. No JavaScript sort was added.
 - **FGDB-COMMENT-1.** New comments state the monotonic clock, the forced overdraft, the withheld credit, the stale debit, the resource caps, the checked product, and the SplitMix64 seed mix. No existing comment was removed or rewritten.
