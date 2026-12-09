@@ -1,0 +1,87 @@
+> **FGL page.** Future Gadget Laboratories wrote this for FutureGadgetDatabases.
+> It is not a Cockroach Labs document.
+
+# PAR-300: FGDb by default
+
+## Summary
+
+CCL means the CockroachDB Community License. This program makes FGDb the default product identity and build, sets safe defaults for diagnostics and role audit logging, and creates a cleanroom path for capabilities that need FGDb replacements. It records behavior and delivery gates; it does not authorize copying proprietary implementation. The current `cockroach-oss` artifact remains the release baseline until the binary phase is complete.
+
+## Decisions
+
+1. CCL code is retained temporarily as a quarantined reference, byte-for-byte with its license file and headers. Quarantine is outside all builds, generated targets, lint, Sonar and coverage. A later spec pass may read it to write behavior-only specifications. Builders do not read quarantine. It leaves the public repository before the project becomes Apache-only.
+2. FGDb becomes the default build (OSS plus FGDb features). `cockroach` and `cockroach-oss` remain legacy tooling aliases. A validation must identify the resulting binary as FGDb and prove that it links no CCL code.
+3. Role audit logging defaults to the `light` level. Operators can choose `off`, `light` or `full` with `fgdb.role_audit_log.level`. The exact `light` event set is assigned to the PAR-210 follow-up.
+4. Update checks use Future Gadget Laboratories GitHub Releases. Diagnostics reporting and crash reports default off and have no default endpoint until FGL operates its own.
+5. SQL proxy, tenant cost control, physical cluster replication (PCR), logical data replication (LDR), GSSAPI/Kerberos login, telemetry logging and the console node map remain product gaps with a planned FGDb rebuild, designed to be more robust and secure.
+6. The final license phase makes LICENSE and NOTICE Apache-only and removes `licenses/CCL.txt`, after quarantine has left the public repository.
+
+`pgcrypto` ciphers remain default-off while the decision is open.
+
+## Phase order and acceptance criteria
+
+The order is binding. A phase is complete only when its listed acceptance checks pass and its evidence is recorded.
+
+| Phase | Acceptance criteria | Check or evidence |
+| --- | --- | --- |
+| P0 — docs and spec skeleton | This program decision record, retirement inventory, cleanroom spec template and parity rows are linked and internally consistent. | Markdown relative-link check; review of the decision and inventory tables. |
+| P1 — FGDb default binary | FGDb is the default build identity; legacy command names remain usable; the shipped binary reports FGDb and contains no CCL code. | Version output test; no-CCL CI guard; build/alias checks. |
+| P2 — Apache boundary decoupling | Apache tests, BUILD targets and generators do not depend on CCL packages. | `disallowed_imports` tests and repository boundary checks. |
+| PQ — quarantine move | CCL material is moved byte-for-byte with license files and headers into an excluded quarantine; all build, generator, lint, Sonar and coverage paths exclude it. | Hash/notice preservation review; build and tooling exclusion checks. |
+| P3 — defaults and policy | License reads and phone-home behavior follow the decisions below; role audit level is configurable with `light` as default. | Focused behavior tests for settings, defaults, and disabled reporting. |
+| S — spec pass | Each assigned feature has a behavior-only spec based on public sources and, for permitted spec writers, quarantined reference; a different reviewer records a leakage verdict. | Spec acceptance cases and completed leakage-review fields. |
+| P4 — cleanroom replacements | Approved specs are implemented independently and their acceptance cases pass; no proprietary implementation or expression is used. | Feature conformance tests, cleanroom provenance review and boundary checks. |
+| P7 — docs and branding | User-facing product/build naming and feature docs describe the delivered behavior and supported aliases. | Docs link check, settings docs regeneration, version/output and documentation review. |
+| PX — quarantine leaves public repo | Quarantine and its retained reference license material are removed from the public repository. | Repository tree and history review for quarantine removal; build and boundary checks. |
+| P8 — Apache-only license files | LICENSE and NOTICE state the Apache-only distribution and `licenses/CCL.txt` is absent. | License-file audit and repository-wide license check. |
+
+## Quarantine rules
+
+The PQ quarantine is a temporary, byte-preserving reference outside product and developer tooling. It is excluded from builds, nested module discovery, Bazel, Gazelle, lint, Sonar and coverage. Only the separately assigned spec pass may read it. Clean implementers and builders may use the approved behavior specs and their listed public references; they must not inspect quarantine. No quarantine material is copied into specs. Quarantine must leave the public repository before the Apache-only license phase.
+
+## Cleanroom spec-pass process
+
+A maintainer assigns a named feature group to a spec writer. A spec writer may consult public documentation and public behavior, and may read the quarantined reference only during the spec pass. The writer records observable behavior, not implementation: no code, pseudocode, control flow, private identifiers, or copied wording. Use [the feature template](ccl-features/TEMPLATE.md). A different reviewer checks each spec for leakage and records reviewer, date and verdict. Builders receive only the reviewed spec and public references; they never receive or open quarantine. A failed leakage review returns the document for rewriting before handoff.
+
+## Error contract for unimplemented features
+
+When a requested feature is not implemented, return SQLSTATE `0A000` (`feature_not_supported`) with a concise message that names the unsupported user-visible feature and points to the FGDb parity documentation at `docs/fgdb/parity/`. Replace the legacy `XXC01` “requires a CCL binary” contract as feature-specific FGDb behavior is introduced. Do not imply that another binary or license is required.
+
+## Phone-home policy
+
+Update checks query Future Gadget Laboratories GitHub Releases. Diagnostics reporting and crash reports are off by default, and no endpoint is configured by default until FGL operates one. Enabling either requires an explicit operator choice and a documented FGL endpoint. No reporting or crash data is sent in the default configuration.
+
+## Role audit levels
+
+The setting is `fgdb.role_audit_log.level`, with `off`, `light` and `full` values and a default of `light`. `off` disables role audit events; `full` enables the complete configured event scope. The exact event set included by `light` is intentionally deferred to the PAR-210 follow-up. This specification does not define event payloads or implementation.
+
+## Out of scope
+
+This P0 does not move or delete CCL material, change a binary, implement replacement features, decide the pgcrypto cipher default, or define the detailed `light` audit event set. Those actions belong to their listed later phases and approvals.
+
+## External links
+
+- [CockroachDB v23.2 licensing FAQs](https://www.cockroachlabs.com/docs/v23.2/licensing-faqs)
+- [CockroachDB v23.2 enterprise licensing](https://www.cockroachlabs.com/docs/v23.2/enterprise-licensing)
+- [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- [PostgreSQL error codes appendix (`0A000`)](https://www.postgresql.org/docs/current/errcodes-appendix.html)
+- [Clean-room design](https://en.wikipedia.org/wiki/Clean-room_design)
+- [GitHub REST API: Releases](https://docs.github.com/en/rest/releases/releases)
+
+## How the tests prove it
+
+These are planned checks; this docs phase does not claim they have run.
+
+| Phase / acceptance claim | Planned test or check | Evidence it provides |
+| --- | --- | --- |
+| P0 docs resolve to maintained pages | Markdown relative-link check | Every relative link added or changed resolves in the repository. |
+| P1 FGDb identity and alias behavior | Version output test; build alias checks | The default artifact reports FGDb identity and legacy aliases invoke the intended artifact. |
+| P1 no linked CCL code | No-CCL CI guard | The default artifact's dependency/link boundary excludes CCL. |
+| P2 no Apache imports of CCL | `disallowed_imports` tests | Guarded Apache packages do not import CCL packages. |
+| PQ quarantine excluded | Build, generator, lint, Sonar and coverage exclusion checks | Quarantine does not enter product binaries or developer analysis. |
+| P3 safe defaults | Settings tests and diagnostics/crash-report default tests | The audit level defaults to light; reporting remains off with no endpoint by default. |
+| S behavior specs accepted | Per-spec acceptance cases plus independent leakage review | Observable requirements are reviewable and contain no implementation expression. |
+| P4 replacement behavior | Feature acceptance/conformance tests | Each approved acceptance case passes against an independent FGDb implementation. |
+| P7 docs follow settings | Settings docs regeneration and docs link check | Published names and descriptions match setting metadata and link targets. |
+| PX quarantine removed | Repository tree and quarantine path check | No quarantine directory remains in the public tree. |
+| P8 Apache-only notices | License audit | License files match the post-quarantine Apache-only distribution. |
