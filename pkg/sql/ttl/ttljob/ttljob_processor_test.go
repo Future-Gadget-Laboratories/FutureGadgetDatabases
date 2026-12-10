@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/cockroach/pkg/base"
+	"github.com/cockroachdb/cockroach/pkg/keys"
 	"github.com/cockroachdb/cockroach/pkg/kv"
 	"github.com/cockroachdb/cockroach/pkg/roachpb"
 	"github.com/cockroachdb/cockroach/pkg/sql/catalog"
@@ -187,6 +188,9 @@ func TestSpanToQueryBounds(t *testing.T) {
 				}
 				key, err := randgen.TestingMakePrimaryIndexKeyForTenant(tableDesc, codec, pkValue)
 				require.NoError(t, err)
+				// Add the column family 0 suffix that a stored row key carries, so
+				// the truncation below removes the suffix and the string terminator.
+				key = keys.MakeFamilyKey(key, 0)
 				if truncateKey {
 					key = key[:len(key)-3]
 					kvKeyValues := []kv.KeyValue{{Key: key}}
@@ -398,6 +402,7 @@ func TestSpanToQueryBoundsCompositeKeys(t *testing.T) {
 
 					key, err := randgen.TestingMakePrimaryIndexKeyForTenant(tableDesc, codec, dString, dCollatedString)
 					require.NoError(t, err)
+					key = keys.MakeFamilyKey(key, 0)
 					if truncateKey {
 						key = key[:len(key)-3]
 						kvKeyValues := []kv.KeyValue{{Key: key}}
