@@ -124,7 +124,7 @@ func getPackagesToQuery() string {
 		// We don't want to query into pkg/ui because it only contains a
 		// single Go test target at its root which will be included below.
 		// Querying into its subdirectories is unneeded and causes a pull from `npm`.
-		if !info.IsDir() || info.Name() == "ui" {
+		if !info.IsDir() || info.Name() == "ccl" || info.Name() == "ui" {
 			continue
 		}
 		packagesToQuery = append(packagesToQuery, fmt.Sprintf("//pkg/%s/...", info.Name()))

@@ -73,6 +73,8 @@ go_test(
         "//pkg/base",
         "//pkg/cli/clisqlclient",
         "//pkg/cli/clisqlexec",
+        "//pkg/multitenant/tenantcapabilities",
+        "//pkg/security/securityassets",
         "//pkg/security/securitytest",
         "//pkg/server",
         "//pkg/testutils/serverutils/regionlatency",

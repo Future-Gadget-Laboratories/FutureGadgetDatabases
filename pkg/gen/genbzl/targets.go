@@ -116,7 +116,7 @@ kind("generated file", {{ .All }}) - (
 		// NB: Note that we don't execute a query to list these genrules.
 		// There are very few specifically in `pkg/ui`, and performing this
 		// query requires fetching a lot of the JS stuff. We don't need to
-		// perform this query just to list these two genrules.
+		// perform this query just to list this genrule.
 		hardCodedQueryResults: []string{
 			"//pkg/ui/distoss:genassets",
 		},

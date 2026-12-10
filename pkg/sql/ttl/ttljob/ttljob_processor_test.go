@@ -185,7 +185,7 @@ func TestSpanToQueryBounds(t *testing.T) {
 				if len(pkValue) == 0 {
 					return defaultKey
 				}
-				key, err := randgen.TestingMakePrimaryIndexKey(tableDesc, codec, pkValue)
+				key, err := randgen.TestingMakePrimaryIndexKeyForTenant(tableDesc, codec, pkValue)
 				require.NoError(t, err)
 				if truncateKey {
 					key = key[:len(key)-3]
@@ -396,7 +396,7 @@ func TestSpanToQueryBoundsCompositeKeys(t *testing.T) {
 					dCollatedString, err := alloc.NewDCollatedString(pkValue[1], "en_US_u_ks_level2")
 					require.NoError(t, err)
 
-					key, err := randgen.TestingMakePrimaryIndexKey(tableDesc, codec, dString, dCollatedString)
+					key, err := randgen.TestingMakePrimaryIndexKeyForTenant(tableDesc, codec, dString, dCollatedString)
 					require.NoError(t, err)
 					if truncateKey {
 						key = key[:len(key)-3]
