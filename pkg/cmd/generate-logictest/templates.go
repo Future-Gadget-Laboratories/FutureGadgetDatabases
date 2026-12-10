@@ -173,7 +173,7 @@ func TestMain(m *testing.M) {
 			}
 		}
 	}
-	securityassets.SetLoader(securitytest.EmbeddedAssets)
+{{ end }}	securityassets.SetLoader(securitytest.EmbeddedAssets)
 	randutil.SeedForTests()
 	serverutils.InitTestServerFactory(server.TestServerFactory)
 	serverutils.InitTestClusterFactory(testcluster.TestClusterFactory)
