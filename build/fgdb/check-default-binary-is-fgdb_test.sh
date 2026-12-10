@@ -32,7 +32,29 @@ if bash "$check" "$empty" 0 >"${tmp}/out" 2>"${tmp}/err"; then
   echo 'accepted empty query output' >&2
   exit 1
 fi
-grep -q 'output is empty' "${tmp}/err"
+grep -q 'non-empty regular file' "${tmp}/err"
+
+if bash "$check" "$tmp" 0 >"${tmp}/out" 2>"${tmp}/err"; then
+  echo 'accepted directory as query output' >&2
+  exit 1
+fi
+grep -q 'non-empty regular file' "${tmp}/err"
+
+cat >"${tmp}/prefix-only.txt" <<'GRAPH'
+//pkg/cmd/fgdb:fgdb_lib
+//pkg/cmd/fgdb:fgdb_disallowed_imports_test
+//pkg/cmd/cockroach:cockroach_lib
+//pkg/cmd/cockroach:cockroach_disallowed_imports_test
+//pkg/cmd/cockroach-oss:cockroach-oss_lib
+//pkg/cmd/cockroach-oss:cockroach-oss_disallowed_imports_test
+//pkg/cmd/cockroach-short:cockroach-short_lib
+//pkg/cmd/cockroach-short:cockroach-short_disallowed_imports_test
+GRAPH
+if bash "$check" "${tmp}/prefix-only.txt" 0 >"${tmp}/out" 2>"${tmp}/err"; then
+  echo 'accepted labels that only share required target prefixes' >&2
+  exit 1
+fi
+grep -q 'missing //pkg/cmd/fgdb:fgdb' "${tmp}/err"
 
 cp "$graph" "${tmp}/incomplete.txt"
 grep -v 'cockroach-short' "${tmp}/incomplete.txt" >"${tmp}/incomplete-filtered.txt"

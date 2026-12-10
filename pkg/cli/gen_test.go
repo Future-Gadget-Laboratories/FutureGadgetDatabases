@@ -26,6 +26,7 @@ import (
 func TestExecutableNames(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	defer log.Scope(t).Close(t)
+	defer func() { autoCompletePath = "" }()
 
 	oldUse := cockroachCmd.Use
 	defer func() { cockroachCmd.Use = oldUse }()
@@ -40,14 +41,14 @@ func TestExecutableNames(t *testing.T) {
 	for _, tc := range []struct {
 		binary string
 		name   string
-	}{{binary: "fgdb", name: "fgdb"}, {binary: "cockroach", name: "cockroach"}, {binary: "cockroach-oss", name: "cockroach"}} {
+	}{{binary: "fgdb", name: "fgdb"}, {binary: "fgdb.exe", name: "fgdb"}, {binary: "cockroach", name: "cockroach"}, {binary: "cockroach-oss", name: "cockroach"}} {
 		t.Run(tc.binary, func(t *testing.T) {
 			os.Args = []string{tc.binary}
 			name := executableCommandName()
 			require.Equal(t, tc.name, name)
-			cockroachCmd.Use = name + " [command]"
+			cockroachCmd.Use = name + " [command] (flags)"
 			usage := cockroachCmd.UsageString()
-			require.Contains(t, usage, "Usage:\n  "+name+" [command]")
+			require.Contains(t, usage, "Usage:\n  "+name+" [command] (flags)")
 			require.Contains(t, versionCmd.UsageString(), name+" version")
 
 			var completion bytes.Buffer
@@ -59,7 +60,6 @@ func TestExecutableNames(t *testing.T) {
 			require.FileExists(t, filepath.Join(tempDir, name+".bash"))
 		})
 	}
-	autoCompletePath = ""
 }
 
 func TestGenMan(t *testing.T) {

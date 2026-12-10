@@ -724,9 +724,9 @@ func TestServeIndexHTML(t *testing.T) {
 			// Since server test package links ccl, build.GetInfo() says that we
 			// think we're using CCL distribution (even though this test file is
 			// in `server` and not in `server_test`). However, serverutils
-			// doesn't link ccl, so it says it uses OSS distribution. Reconcile
+			// doesn't link ccl, so it says it uses FGDb distribution. Reconcile
 			// this mismatch.
-			buildInfo := strings.Replace(build.GetInfo().Short(), "CockroachDB CCL", "CockroachDB OSS", 1)
+			buildInfo := strings.Replace(build.GetInfo().Short(), "CockroachDB CCL", "CockroachDB FGDb", 1)
 			expected := fmt.Sprintf(`<!DOCTYPE html>
 <title>CockroachDB</title>
 Binary built without web UI.

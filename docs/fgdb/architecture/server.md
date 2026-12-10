@@ -6,9 +6,9 @@
 `pkg/cli` is the Cobra front end (`fgdb start`, `fgdb sql`, `fgdb node`, …). `pkg/server` runs RPC, HTTP, the KV node, and the SQL server. `fgdb` is the primary full binary; `cockroach` and `cockroach-oss` are equivalent legacy entry points.
 
 ```go
-// pkg/cmd/cockroach-oss/main.go
+// pkg/cmd/fgdb/main.go
 func main() {
-    cli.Main()
+    fgdbmain.Main()
 }
 ```
 

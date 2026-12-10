@@ -13,8 +13,8 @@ if [[ ! $query_status =~ ^[0-9]+$ ]] || [[ $query_status -ne 0 ]]; then
   echo "dependency query failed (status ${query_status})" >&2
   exit 1
 fi
-if [[ ! -s $graph_file ]]; then
-  echo "dependency query output is empty" >&2
+if [[ ! -f $graph_file || ! -s $graph_file ]]; then
+  echo "dependency query output must be a non-empty regular file" >&2
   exit 1
 fi
 
@@ -25,7 +25,8 @@ targets=(
   '//pkg/cmd/cockroach-short:cockroach-short'
 )
 for target in "${targets[@]}"; do
-  if ! grep -Fq "$target" "$graph_file"; then
+  target_without_prefix=${target#//}
+  if ! grep -Eq "^(@@?[^/]+)?//${target_without_prefix}([[:space:]]|$)" "$graph_file"; then
     echo "dependency query output is missing ${target}" >&2
     exit 1
   fi

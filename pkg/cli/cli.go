@@ -54,7 +54,7 @@ import (
 // abstracted for reuse by duplicated `main` funcs in different distributions.
 func Main() {
 	bazelcodecover.MaybeInitCodeCoverage()
-	cockroachCmd.Use = executableCommandName() + " [command]"
+	cockroachCmd.Use = executableCommandName() + " [command] (flags)"
 	if len(os.Args) == 1 {
 		os.Args = append(os.Args, "help")
 	}
@@ -86,7 +86,8 @@ func Main() {
 }
 
 func executableCommandName() string {
-	if filepath.Base(os.Args[0]) == "fgdb" {
+	name := filepath.Base(os.Args[0])
+	if strings.TrimSuffix(name, ".exe") == "fgdb" {
 		return "fgdb"
 	}
 	return "cockroach"

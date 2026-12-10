@@ -915,11 +915,11 @@ launching test in a real browser. Extra flags are passed directly to the
 			}
 			runCypressArgv = append(runCypressArgv, cmd.Flags().Args()...)
 
-			logCommand(startCrdbThenSh, runCypressArgv...)
 			bazelBin, err := d.getBazelBin(ctx, nil)
 			if err != nil {
 				return err
 			}
+			logCommand(startCrdbThenSh, runCypressArgv...)
 			relativeFGDbPath := bazelutil.OutputOfBinaryRule(fgdbTarget, runtime.GOOS == "windows")
 			fgdbPath := filepath.Join(bazelBin, relativeFGDbPath)
 			env := append(
