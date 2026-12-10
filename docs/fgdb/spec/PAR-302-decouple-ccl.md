@@ -9,7 +9,7 @@
 
 Apache Go libraries, tests, generators, linters, and Bazel targets outside the CCL and generated-catalog boundaries must not import or depend on `pkg/ccl` or `pkg/ui/distccl`. CCL-only test and roachtest coverage is removed or documented until the corresponding feature is independently rebuilt. OSS tests that do not exercise those features remain available and retain their unrelated assertions.
 
-The scope of this worktree is **P2 Part A**: Apache Go libraries/tests and roachtests. The generator and lint-pass cleanup is P2 Part B and remains necessary before the complete P2 acceptance state is reached.
+This worktree completes **P2 Part A and Part B**: Apache Go libraries/tests and roachtests, generator inputs and routes, lint passes, and Bazel visibility. CCL-only generated logic-test suites and test-specific routes are removed and tracked in `docs/fgdb/ccl-test-coverage.md`.
 
 The P2 Part A changes do not change product behavior or the shipped OSS binary. Removed workload registrations leave workloads that require CCL unavailable in the OSS workload command.
 
@@ -19,11 +19,13 @@ The sibling specification is `docs/fgdb/spec/PAR-300-enterprise-default.md`.
 
 | Case | Observable result | How tests prove it |
 | --- | --- | --- |
-| ACC-1 | Part A Go sources outside the excluded CCL directories contain no `pkg/ccl` imports or enterprise test-enable calls. | Search the Part A Go paths with `git grep`; Bazel host compiles each changed Go test target. |
-| ACC-2 | Part A Bazel targets no longer list CCL Go dependencies. | Inspect the changed BUILD files; Bazel host builds the changed targets and `//pkg/cli:cli_test`. |
-| ACC-3 | Generic Apache test assertions remain, while CCL-only behavior is recorded with a follow-up in `docs/fgdb/ccl-test-coverage.md`. | Review the retained test code and the coverage table; run surviving focused tests when the Bazel host is available. |
-| ACC-4 | Roachtest registration no longer references the removed CDC, cluster-to-cluster, or mixed-version CDC files. | Inspect `pkg/cmd/roachtest/tests/registry.go` and its BUILD target; the Bazel host compiles the roachtest package. |
-| ACC-5 | The full P2 boundary contains no unintended Apache-to-CCL dependency after Part B is complete. | Run the repository-wide acceptance `git grep` and `./dev generate bazel`; Part B owns generator and lint references. |
+| ACC-1 | Apache Go libraries and tests outside the excluded directories contain no CCL imports or enterprise test-enable calls. | Search the changed Go paths with `git grep`; the Bazel host compiles each changed Go test target and `//pkg/cli:cli_test`. |
+| ACC-2 | Apache BUILD targets, generator templates, and dev test routes do not depend on CCL logic-test directories. | Inspect the changed BUILD files and generator/dev code; regenerate with `./dev generate bazel` and `./dev generate go`. |
+| ACC-3 | Generator source does not create CCL-only logic-test suites, add CCL suite tags, or include CCL-only cgo targets; non-CCL suite target names remain available. | Review generator tests and source; regenerate the test catalogs and build the generator targets on the Bazel host. |
+| ACC-4 | Lint passes do not register CCL-only function names; `sctestgen` has no CCL header flag; generated-file target queries omit CCL schemachanger and distccl entries. | Search lint and generator sources; run `./dev generate bazel --mirror` and inspect generated catalogs. |
+| ACC-5 | Generic Apache test assertions remain, while removed CCL-only behavior is recorded with an FGDb follow-up in `docs/fgdb/ccl-test-coverage.md`. | Review retained tests and the coverage table; the Bazel host runs surviving focused tests. |
+| ACC-6 | Roachtest registration no longer references the removed CDC, cluster-to-cluster, or mixed-version CDC files. | Inspect `pkg/cmd/roachtest/tests/registry.go` and its BUILD target; the Bazel host compiles the roachtest package. |
+| ACC-7 | The full P2 boundary contains no unintended Apache-to-CCL dependency. | Run the repository-wide acceptance `git grep` and all three regeneration commands above; inspect the diff before merging. |
 
 ## References
 
@@ -33,4 +35,4 @@ The sibling specification is `docs/fgdb/spec/PAR-300-enterprise-default.md`.
 
 ## Test evidence for this worktree
 
-The builder formatted every changed Go file and checked `git diff --check`. Go package builds and tests are not run in this offline worktree; the Bazel host verifies the Part A package targets and `//pkg/cli:cli_test`. Test removals and reductions are itemized in `docs/fgdb/ccl-test-coverage.md`.
+The builder formats every changed Go file and checks `git diff --check`. Bazel builds and test execution are deferred to the executor; the Bazel host verifies the changed package targets and `//pkg/cli:cli_test`, then runs `./dev generate bazel`, `./dev generate go`, and `./dev generate bazel --mirror`. Test removals, test-route removals, and generator capability changes are itemized in `docs/fgdb/ccl-test-coverage.md`.

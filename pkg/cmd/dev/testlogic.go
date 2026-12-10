@@ -148,17 +148,11 @@ func (d *dev) testlogic(cmd *cobra.Command, commandLine []string) error {
 		case "base":
 			testsDir = "//pkg/sql/logictest/tests"
 			hasNonSqlite = true
-		case "ccl":
-			testsDir = "//pkg/ccl/logictestccl/tests"
-			hasNonSqlite = true
 		case "opt":
 			testsDir = "//pkg/sql/opt/exec/execbuilder/tests"
 			hasNonSqlite = true
 		case "sqlite":
 			testsDir = "//pkg/sql/sqlitelogictest/tests"
-			bigtest = true
-		case "sqliteccl":
-			testsDir = "//pkg/ccl/sqlitelogictestccl/tests"
 			bigtest = true
 		}
 		// Keep track of the relative path to the root of the tests directory
@@ -313,7 +307,7 @@ func (d *dev) shouldGenerateLogicTests(ctx context.Context) bool {
 	if base == "" {
 		return true
 	}
-	changedFiles, _ := d.exec.CommandContextSilent(ctx, "git", "diff", "--no-ext-diff", "--name-only", base, "--", "pkg/sql/logictest/logictestbase/** ", "pkg/sql/logictest/testdata/**", "pkg/sql/sqlitelogictest/BUILD.bazel", "pkg/sql/sqlitelogictest/sqlitelogictest.go", "pkg/ccl/logictestccl/testdata/**", "pkg/sql/opt/exec/execbuilder/testdata/**")
+	changedFiles, _ := d.exec.CommandContextSilent(ctx, "git", "diff", "--no-ext-diff", "--name-only", base, "--", "pkg/sql/logictest/logictestbase/** ", "pkg/sql/logictest/testdata/**", "pkg/sql/sqlitelogictest/BUILD.bazel", "pkg/sql/sqlitelogictest/sqlitelogictest.go", "pkg/sql/opt/exec/execbuilder/testdata/**")
 	return strings.TrimSpace(string(changedFiles)) != ""
 }
 

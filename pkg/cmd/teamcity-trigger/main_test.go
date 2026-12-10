@@ -25,12 +25,6 @@ func TestGetMaxTime(t *testing.T) {
 		"//pkg/kv/kvserver": {
 			maxTime: 3 * time.Hour,
 		},
-		"//pkg/ccl/backupccl": {
-			maxTime: 2 * time.Hour,
-		},
-		"//pkg/ccl/logictestccl/tests/3node-tenant": {
-			maxTime: 2 * time.Hour,
-		},
 		"//some/recursive/path": {
 			maxTime:   2 * time.Hour,
 			recursive: true,
@@ -46,10 +40,6 @@ func TestGetMaxTime(t *testing.T) {
 		{
 			in:  "//pkg/sql/logictest:logictest_test",
 			out: 3 * time.Hour,
-		},
-		{
-			in:  "//pkg/ccl/backupccl:backupccl_test",
-			out: 2 * time.Hour,
 		},
 		{
 			in:  "//some/recursive/path/suffix/another-suffix:another-suffix_test",
