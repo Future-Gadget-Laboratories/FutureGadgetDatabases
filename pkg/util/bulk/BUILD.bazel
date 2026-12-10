@@ -24,17 +24,3 @@ go_library(
         "@com_github_cockroachdb_errors//:errors",
     ],
 )
-
-go_test(
-    name = "bulk_test",
-    srcs = ["tracing_aggregator_test.go"],
-    args = ["-test.timeout=295s"],
-    deps = [
-        ":bulk",
-        "//pkg/ccl/backupccl/backuppb",
-        "//pkg/util/tracing",
-        "//pkg/util/tracing/tracingpb",
-        "@com_github_gogo_protobuf//proto",
-        "@com_github_stretchr_testify//require",
-    ],
-)

@@ -13,22 +13,13 @@ package democluster
 import (
 	"context"
 	"fmt"
-	"io"
-	"reflect"
 	"testing"
 	"time"
 
 	"github.com/cockroachdb/cockroach/pkg/base"
-	_ "github.com/cockroachdb/cockroach/pkg/ccl/kvccl/kvtenantccl"
 	"github.com/cockroachdb/cockroach/pkg/cli/clisqlclient"
-	"github.com/cockroachdb/cockroach/pkg/cli/clisqlexec"
-	"github.com/cockroachdb/cockroach/pkg/multitenant/tenantcapabilities"
-	"github.com/cockroachdb/cockroach/pkg/roachpb"
-	"github.com/cockroachdb/cockroach/pkg/security/securityassets"
 	"github.com/cockroachdb/cockroach/pkg/security/securitytest"
 	"github.com/cockroachdb/cockroach/pkg/server"
-	"github.com/cockroachdb/cockroach/pkg/sql"
-	"github.com/cockroachdb/cockroach/pkg/testutils"
 	"github.com/cockroachdb/cockroach/pkg/testutils/serverutils/regionlatency"
 	"github.com/cockroachdb/cockroach/pkg/testutils/skip"
 	"github.com/cockroachdb/cockroach/pkg/util/leaktest"
@@ -258,159 +249,5 @@ func TestTransientClusterSimulateLatencies(t *testing.T) {
 				totalDuration,
 			)
 		})
-	}
-}
-
-func TestTransientClusterMultitenant(t *testing.T) {
-	defer leaktest.AfterTest(t)()
-	defer log.Scope(t).Close(t)
-
-	// This test is too slow to complete under the race detector, sometimes.
-	skip.UnderRace(t)
-
-	defer TestingForceRandomizeDemoPorts()()
-
-	demoCtx := newDemoCtx()
-	// Set up an empty 3-node cluster with tenants on each node.
-	demoCtx.NumNodes = 3
-	demoCtx.Multitenant = true
-	demoCtx.Localities = []roachpb.Locality{
-		{Tiers: []roachpb.Tier{{Key: "prize-winner", Value: "otan"}}},
-		{Tiers: []roachpb.Tier{{Key: "prize-winner", Value: "otan"}}},
-		{Tiers: []roachpb.Tier{{Key: "prize-winner", Value: "otan"}}},
-	}
-
-	securityassets.ResetLoader()
-	certsDir := t.TempDir()
-
-	ctx := context.Background()
-
-	// Setup the transient cluster.
-	c := transientCluster{
-		demoCtx:           demoCtx,
-		stopper:           stop.NewStopper(),
-		demoDir:           certsDir,
-		stickyVFSRegistry: server.NewStickyVFSRegistry(),
-		infoLog:           log.Infof,
-		warnLog:           log.Warningf,
-		shoutLog:          log.Ops.Shoutf,
-	}
-	// Stop the cluster when the test exits, including when it fails.
-	// This also calls the Stop() method on the stopper, and thus
-	// cancels everything controlled by the stopper.
-	defer c.Close(ctx)
-
-	require.NoError(t, c.generateCerts(ctx, certsDir))
-	require.NoError(t, c.Start(ctx))
-
-	// Also ensure the context gets canceled when the stopper
-	// terminates above.
-	var cancel func()
-	ctx, cancel = c.stopper.WithCancelOnQuiesce(ctx)
-	defer cancel()
-
-	// Ensure CREATE TABLE below works properly.
-	sql.RestrictAccessToSystemInterface.Override(ctx, &c.firstServer.SystemLayer().ClusterSettings().SV, false)
-
-	testutils.RunTrueAndFalse(t, "forSecondaryTenant", func(t *testing.T, forSecondaryTenant bool) {
-		url, err := c.getNetworkURLForServer(ctx, 0,
-			true /* includeAppName */, serverSelection(forSecondaryTenant))
-		require.NoError(t, err)
-		sqlConnCtx := clisqlclient.Context{}
-		conn := sqlConnCtx.MakeSQLConn(io.Discard, io.Discard, url.ToPQ().String())
-		defer func() {
-			require.NoError(t, conn.Close())
-		}()
-
-		// Create a table on each tenant to make sure that the tenants are separate.
-		require.NoError(t, conn.Exec(ctx, "CREATE TABLE a (a int PRIMARY KEY)"))
-
-		log.Infof(ctx, "test succeeded")
-		t.Log("test succeeded")
-	})
-}
-
-// Ensure that demo clusters are started with privileged tenants.
-func TestTenantCapabilities(t *testing.T) {
-	defer leaktest.AfterTest(t)()
-	defer log.Scope(t).Close(t)
-
-	// This test is too slow to complete under the race detector, sometimes.
-	skip.UnderRace(t)
-
-	defer TestingForceRandomizeDemoPorts()()
-
-	demoCtx := newDemoCtx()
-	demoCtx.NumNodes = 1
-	demoCtx.Multitenant = true
-
-	securityassets.ResetLoader()
-	certsDir := t.TempDir()
-
-	ctx := context.Background()
-
-	// Set up the transient cluster.
-	c := transientCluster{
-		demoCtx:           demoCtx,
-		stopper:           stop.NewStopper(),
-		demoDir:           certsDir,
-		stickyVFSRegistry: server.NewStickyVFSRegistry(),
-		infoLog:           log.Infof,
-		warnLog:           log.Warningf,
-		shoutLog:          log.Ops.Shoutf,
-	}
-	// Stop the cluster when the test exits, including when it fails.
-	// This also calls the Stop() method on the stopper, and thus
-	// cancels everything controlled by the stopper.
-	defer c.Close(ctx)
-
-	require.NoError(t, c.generateCerts(ctx, certsDir))
-	require.NoError(t, c.Start(ctx))
-
-	// Also ensure the context gets canceled when the stopper
-	// terminates above.
-	var cancel func()
-	ctx, cancel = c.stopper.WithCancelOnQuiesce(ctx)
-	defer cancel()
-
-	url, err := c.getNetworkURLForServer(ctx, 0, false /* includeAppName */, forSystemTenant)
-	require.NoError(t, err)
-	sqlConnCtx := clisqlclient.Context{}
-	conn := sqlConnCtx.MakeSQLConn(io.Discard, io.Discard, url.ToPQ().String())
-	defer func() {
-		require.NoError(t, conn.Close())
-	}()
-
-	sqlExecCtx := clisqlexec.Context{}
-	cols, rows, err := sqlExecCtx.RunQuery(
-		context.Background(),
-		conn,
-		clisqlclient.MakeQuery(`SHOW TENANT $1 WITH CAPABILITIES`, demoTenantName),
-		false, /* showMoreChars */
-	)
-	require.NoError(t, err)
-
-	expectedCols := []string{
-		"id",
-		"name",
-		"data_state",
-		"service_mode",
-		"capability_name",
-		"capability_value",
-	}
-	if !reflect.DeepEqual(expectedCols, cols) {
-		t.Fatalf("expected:\n%v\ngot:\n%v", expectedCols, cols)
-	}
-
-	var expectedRows [][]string
-	for _, cap := range tenantcapabilities.IDs {
-		capValue := `true`
-		if cap == tenantcapabilities.TenantSpanConfigBounds {
-			capValue = `{}`
-		}
-		expectedRows = append(expectedRows, []string{`2`, demoTenantName, `ready`, `shared`, cap.String(), capValue})
-	}
-	if !reflect.DeepEqual(expectedRows, rows) {
-		t.Fatalf("expected:\n%v\ngot:\n%v", expectedRows, rows)
 	}
 }

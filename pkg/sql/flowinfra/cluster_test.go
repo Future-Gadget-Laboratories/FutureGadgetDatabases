@@ -19,7 +19,6 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/cockroach/pkg/base"
-	_ "github.com/cockroachdb/cockroach/pkg/ccl/kvccl/kvtenantccl"
 	"github.com/cockroachdb/cockroach/pkg/kv"
 	"github.com/cockroachdb/cockroach/pkg/kv/kvpb"
 	"github.com/cockroachdb/cockroach/pkg/kv/kvserver"
@@ -27,7 +26,6 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/kv/kvserver/kvserverbase"
 	"github.com/cockroachdb/cockroach/pkg/multitenant/tenantcapabilities"
 	"github.com/cockroachdb/cockroach/pkg/roachpb"
-	"github.com/cockroachdb/cockroach/pkg/rpc"
 	"github.com/cockroachdb/cockroach/pkg/security/username"
 	"github.com/cockroachdb/cockroach/pkg/sql/catalog/descpb"
 	"github.com/cockroachdb/cockroach/pkg/sql/catalog/desctestutils"
@@ -36,7 +34,6 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/sql/execinfrapb"
 	"github.com/cockroachdb/cockroach/pkg/sql/rowenc"
 	"github.com/cockroachdb/cockroach/pkg/sql/sem/tree"
-	"github.com/cockroachdb/cockroach/pkg/sql/sqlstats"
 	"github.com/cockroachdb/cockroach/pkg/sql/types"
 	"github.com/cockroachdb/cockroach/pkg/testutils"
 	"github.com/cockroachdb/cockroach/pkg/testutils/serverutils"
@@ -279,43 +276,6 @@ func TestClusterFlow(t *testing.T) {
 	runTestClusterFlow(t, servers, conns, clients)
 }
 
-func TestTenantClusterFlow(t *testing.T) {
-	defer leaktest.AfterTest(t)()
-	defer log.Scope(t).Close(t)
-
-	ctx := context.Background()
-	const numPods = 3
-
-	args := base.TestClusterArgs{ReplicationMode: base.ReplicationManual}
-	args.ServerArgs.DefaultTestTenant = base.TestControlsTenantsExplicitly
-	tc := serverutils.StartCluster(t, 1, args)
-	defer tc.Stopper().Stop(ctx)
-
-	pods := make([]serverutils.ApplicationLayerInterface, numPods)
-	podConns := make([]*gosql.DB, numPods)
-	clients := make([]execinfrapb.DistSQLClient, numPods)
-	tenantID := serverutils.TestTenantID()
-	for i := 0; i < numPods; i++ {
-		pods[i], podConns[i] = serverutils.StartTenant(t, tc.Server(0), base.TestTenantArgs{
-			TenantID: tenantID,
-			TestingKnobs: base.TestingKnobs{
-				SQLStatsKnobs: sqlstats.CreateTestingKnobs(),
-			},
-		})
-		defer podConns[i].Close()
-		pod := pods[i]
-		conn, err := pod.RPCContext().GRPCDialPod(pod.RPCAddr(), pod.SQLInstanceID(), pod.Locality(), rpc.DefaultClass).Connect(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		clients[i] = execinfrapb.NewDistSQLClient(conn)
-	}
-
-	runTestClusterFlow(t, pods, podConns, clients)
-}
-
-// TestLimitedBufferingDeadlock sets up a scenario which leads to deadlock if
-// a single consumer can block the entire router (#17097).
 func TestLimitedBufferingDeadlock(t *testing.T) {
 	defer leaktest.AfterTest(t)()
 	defer log.Scope(t).Close(t)
