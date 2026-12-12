@@ -55,7 +55,7 @@ disk faults NOT tested
 
 ## What the 3-node scenario proves
 
-Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that both print `Distribution: OSS`.
+Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that both print `Distribution: FGDb` or `Distribution: OSS`.
 
 It then:
 
@@ -175,7 +175,7 @@ bash build/fgdb/require-repo-commit_test.sh
 
 - `release-tag_test.sh` checks `build/fgdb/release-tag.sh`: which git tag is published, and which image tags that publish pushes.
 - `skip-duplicate-tag-build_test.sh` checks `build/fgdb/skip-duplicate-tag-build.sh` with a fixture in place of `curl`.
-- `verify-oss-binary_test.sh` checks `build/fgdb/verify-oss-binary.sh` against a stand-in binary that prints `Distribution: OSS`.
+- `verify-oss-binary_test.sh` checks `build/fgdb/verify-oss-binary.sh` against stand-in binaries that print `Distribution: FGDb` and `Distribution: OSS`, plus malformed and mismatched values.
 - `check-cache-dir_test.sh` checks `build/fgdb/runner/check-cache-dir.sh` with stand-in `findmnt` and `stat` programs.
 - `checksums_test.sh` checks `build/fgdb/runner/checksums.txt`: five fields per row, a 64-character hash, no duplicate keys, and rows for `actions-runner 2.338.0 linux-x64` and `bazelisk 1.29.0 linux-amd64`.
 - `token-input_test.sh` checks `build/fgdb/runner/token-input.sh`. An empty token and a symlink are refused. A token from a file or from stdin is trimmed.

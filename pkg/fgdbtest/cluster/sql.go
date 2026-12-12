@@ -38,6 +38,8 @@ func (c *Cluster) Exec(ctx context.Context, index int, args ...string) (string, 
 }
 
 func (c *Cluster) run(ctx context.Context, binary string, args []string) (string, error) {
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, args...)
 	if err := c.applyEnv(cmd); err != nil {
 		return "", err
@@ -59,6 +61,8 @@ func (c *Cluster) runStart(ctx context.Context, n Node, args []string) error {
 		return err
 	}
 	defer logFile.Close()
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, n.Binary, args...)
 	if err := c.applyEnv(cmd); err != nil {
 		return err
@@ -117,8 +121,22 @@ func (c *Cluster) Init(ctx context.Context) error {
 	return nil
 }
 
-// Version runs `version` on the cluster binary and checks Distribution: OSS.
+// Version runs `version` on the binary and checks its supported fields.
 func Version(ctx context.Context, binary, expectGo string) error {
+	return verifyVersion(ctx, binary, expectGo, "")
+}
+
+// RequireDistribution checks the version output and requires the given distribution.
+func RequireDistribution(ctx context.Context, binary, expectGo, want string) error {
+	if !supportedDistribution(want) {
+		return fmt.Errorf("unsupported expected distribution %q", want)
+	}
+	return verifyVersion(ctx, binary, expectGo, want)
+}
+
+func verifyVersion(ctx context.Context, binary, expectGo, wantDistribution string) error {
+	// The binary is the operator-configured cockroach under test, not user input.
+	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd := exec.CommandContext(ctx, binary, "version")
 	env, err := ProcessEnv(binary)
 	if err != nil {
@@ -130,8 +148,12 @@ func Version(ctx context.Context, binary, expectGo string) error {
 		return fmt.Errorf("version: %w\n%s", err, trimOutput(string(out)))
 	}
 	text := string(out)
-	if !hasField(text, "Distribution:", "OSS") {
-		return fmt.Errorf("version did not report Distribution: OSS\n%s", text)
+	distribution, ok := parseDistribution(text)
+	if !ok {
+		return fmt.Errorf("version did not report Distribution: FGDb or OSS\n%s", text)
+	}
+	if wantDistribution != "" && distribution != wantDistribution {
+		return fmt.Errorf("version reported Distribution: %s, expected %s\n%s", distribution, wantDistribution, text)
 	}
 	if expectGo != "" && !strings.Contains(text, expectGo) {
 		return fmt.Errorf("version did not report %s\n%s", expectGo, text)
@@ -139,18 +161,28 @@ func Version(ctx context.Context, binary, expectGo string) error {
 	return nil
 }
 
-func hasField(text, label, want string) bool {
+func parseDistribution(text string) (string, bool) {
+	var distribution string
+	found := false
 	for _, line := range strings.Split(text, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), label) {
+		label, value, ok := strings.Cut(strings.TrimSpace(line), ":")
+		if !ok || label != "Distribution" {
 			continue
 		}
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			return false
+		if found {
+			return "", false
 		}
-		return fields[len(fields)-1] == want
+		found = true
+		distribution = strings.TrimSpace(value)
 	}
-	return false
+	if !found || !supportedDistribution(distribution) {
+		return "", false
+	}
+	return distribution, true
+}
+
+func supportedDistribution(distribution string) bool {
+	return distribution == "FGDb" || distribution == "OSS"
 }
 
 // RangeHealth sums unavailable and under-replicated range counts from node status.

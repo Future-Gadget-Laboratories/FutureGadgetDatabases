@@ -13,14 +13,47 @@
 
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: verify-oss-binary.sh BINARY [UI_BUNDLE]" >&2
+usage() {
+  echo "usage: verify-oss-binary.sh [--expect-distribution <FGDb|OSS>] BINARY [UI_BUNDLE]" >&2
+}
+
+expect_distribution=
+expect_distribution_set=0
+args=()
+while (($# > 0)); do
+  case "$1" in
+    --expect-distribution)
+      if (($# < 2)) || ((expect_distribution_set)); then
+        usage
+        exit 2
+      fi
+      expect_distribution=$2
+      expect_distribution_set=1
+      shift 2
+      ;;
+    --*)
+      usage
+      exit 2
+      ;;
+    *)
+      args+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if ((${#args[@]} < 1 || ${#args[@]} > 2)); then
+  usage
+  exit 2
+fi
+if ((expect_distribution_set)) && [[ "$expect_distribution" != FGDb && "$expect_distribution" != OSS ]]; then
+  echo "verify-oss-binary: expected distribution must be FGDb or OSS" >&2
   exit 2
 fi
 
-bin=$1
+bin=${args[0]}
 expect_go=${FGDB_EXPECT_GO:-go1.21.12}
-ui_bundle=${2:-$(dirname "$bin")/_bazel/bin/pkg/ui/workspaces/db-console/db-console-oss/assets/bundle.js}
+ui_bundle=${args[1]:-$(dirname "$bin")/_bazel/bin/pkg/ui/workspaces/db-console/db-console-oss/assets/bundle.js}
 
 if [[ ! -f "$bin" ]]; then
   echo "verify-oss-binary: missing ${bin}" >&2
@@ -90,20 +123,22 @@ echo "Running: ${bin} version"
 version_out=$("$bin" version)
 printf '%s\n' "$version_out"
 
-dist_line=$(printf '%s\n' "$version_out" | grep 'Distribution:' || true)
-case "$dist_line" in
-  *"OSS"*) ;;
-  *)
-    echo "verify-oss-binary: Distribution line must contain OSS (got: ${dist_line:-<missing>})" >&2
-    exit 1
-    ;;
-esac
-case "$dist_line" in
-  *"CCL"*)
-    echo "verify-oss-binary: Distribution line contains CCL" >&2
-    exit 1
-    ;;
-esac
+dist_lines=$(printf '%s\n' "$version_out" | grep -E '^[[:space:]]*Distribution:' || true)
+if [[ -z "$dist_lines" || "$dist_lines" == *$'\n'* ]]; then
+  echo "verify-oss-binary: expected exactly one Distribution line (got: ${dist_lines:-<missing>})" >&2
+  exit 1
+fi
+distribution=${dist_lines#*:}
+distribution=${distribution#"${distribution%%[![:space:]]*}"}
+distribution=${distribution%"${distribution##*[![:space:]]}"}
+if [[ "$distribution" != FGDb && "$distribution" != OSS ]]; then
+  echo "verify-oss-binary: Distribution must be FGDb or OSS (got: ${distribution:-<empty>})" >&2
+  exit 1
+fi
+if ((expect_distribution_set)) && [[ "$distribution" != "$expect_distribution" ]]; then
+  echo "verify-oss-binary: Distribution must be ${expect_distribution} (got: ${distribution})" >&2
+  exit 1
+fi
 
 type_line=$(printf '%s\n' "$version_out" | grep 'Build Type:' || true)
 case "$type_line" in
