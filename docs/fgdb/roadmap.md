@@ -3,7 +3,7 @@
 
 # Roadmap
 
-Three stages. The first one is the project you can build today.
+Four stages. The first one is the project you can build today.
 
 ## 1. Stay on v23.2.15 and ship `cockroach-oss`
 
@@ -23,7 +23,11 @@ The process is [CLEANROOM.md](CLEANROOM.md). The public sources for it are [SOUR
 
 This repository does not copy that proprietary source. Until a cleanroom change lands here, features that exist only in newer CockroachDB releases are outside FGDb.
 
-## 3. FGL names
+## 3. FGDb by default
+
+The [PAR-300 program specification](spec/PAR-300-enterprise-default.md) defines the phases for making FGDb the default product and build, retaining CCL code temporarily in quarantine, setting diagnostics and audit defaults, and rebuilding feature gaps through cleanroom work. The [CCL retirement inventory](ccl-retirement.md) tracks package groups and their user-facing status. The planned cleanroom rebuilds are listed in [PAR-300 parity](parity/PAR-300-ccl-rebuilds.md).
+
+## 4. FGL names
 
 After the behavior is in place, user-facing names can move toward FutureGadgetDatabases. Today `cockroach version` still prints CockroachDB. That string is part of the imported pin. Changing it is a later patch, with a note so scripts that parse the version output can adjust.
 
