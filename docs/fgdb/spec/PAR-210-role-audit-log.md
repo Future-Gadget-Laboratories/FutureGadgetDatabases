@@ -5,7 +5,7 @@
 
 Version: v2, 2026-11-18, with the upstream-name alias decision recorded on
 2026-12-09. Behavior authority: the maintainer-provided PAR-210 packet task.
-Vincent approved on 2026-12-02 that FGDb accepts the upstream setting names as
+The maintainer approved on 2026-12-02 that FGDb accepts the upstream setting names as
 aliases of the `fgdb.` settings. Implementation and this behavior record use
 that handoff and the allowed OSS tree. Maintainer review remains pending;
 build-host conformance for the original feature passed at `8792062a` (Nov 22
@@ -188,7 +188,7 @@ and `go vet` stopped on missing generated sources (`pkg/blobs/blobspb`). `gofmt
   `//pkg/ccl` mention reached was a `__subpackages__` visibility entry on a
   test-data filegroup.
 - Known limitation: init panic in targets that link both registrations. The
-  upstream-name aliases were approved by Vincent on 2026-12-02. Any other
+  upstream-name aliases were approved by the maintainer on 2026-12-02. Any other
   process that also links the upstream-name registration panics at init.
   Path search, without reading `pkg/ccl` implementation, found
   `sql.log.user_audit` and `settings.RegisterStringSetting` in

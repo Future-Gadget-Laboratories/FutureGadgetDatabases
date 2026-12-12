@@ -58,7 +58,7 @@ SHOW CLUSTER SETTING fgdb.role_audit_log.enabled
 false
 
 # Upstream names are non-preferred aliases of the fgdb settings (one value).
-# Vincent approved that on 2026-12-02. SHOW ALL lists only the fgdb name.
+# The maintainer approved that on 2026-12-02. SHOW ALL lists only the fgdb name.
 
 query B
 SELECT "fgdb.sql.log.user_audit" = '' FROM [SHOW CLUSTER SETTING sql.log.user_audit]

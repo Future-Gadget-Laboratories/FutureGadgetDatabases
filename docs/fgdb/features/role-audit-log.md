@@ -103,7 +103,7 @@ rules. The gate-off query path retains ordinary SQL behavior. The gate
 evaluates the flag and string without a license or a mixed-version activation
 check.
 
-Vincent approved these aliases on 2026-12-02. The implementation uses
+The maintainer approved these aliases on 2026-12-02. The implementation uses
 `settings.WithRetiredName` so both names in a pair are one setting. A second
 setting with fallback precedence was not used.
 
@@ -189,7 +189,7 @@ rules configured and the gate off. Event absence is asserted by the Go test.
   `SHOW` of an alias notices that name. The feature supports only the `ALL`
   and `NONE` filters.
 - Known limitation: init panic in targets that link both registrations. The
-  upstream-name aliases were approved by Vincent on 2026-12-02. Any process
+  upstream-name aliases were approved by the maintainer on 2026-12-02. Any process
   that links both the FGDb registration and the upstream-name registration
   panics at init. `pkg/server/server_sql.go` blank-imports
   `pkg/fgdb/auditlog`, which registers `sql.log.user_audit` and
