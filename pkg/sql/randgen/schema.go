@@ -557,10 +557,8 @@ func randIndexTableDefFromCols(
 		}
 		eligibleExprIndexRefs = eligibleExprIndexRefs[:i]
 	}
-	// prefix is the list of columns in the index up until an inverted column, if
-	// one exists. stopPrefix is set to true if we find an inverted columnn in the
-	// index, after which we stop adding columns to the prefix.
-	var prefix tree.NameList
+	// stopPrefix records whether an expression or inverted column has been seen,
+	// disabling optional inversion of the last column.
 	var stopPrefix bool
 
 	def.Columns = make(tree.IndexElemList, 0, len(cols))
@@ -616,10 +614,6 @@ func randIndexTableDefFromCols(
 		// Last column for inverted indexes must always be ascending.
 		if i == nCols-1 && def.Inverted {
 			elem.Direction = tree.Ascending
-		}
-
-		if !stopPrefix {
-			prefix = append(prefix, cols[i].Name)
 		}
 
 		def.Columns = append(def.Columns, elem)
