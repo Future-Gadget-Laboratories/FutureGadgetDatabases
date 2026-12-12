@@ -1,11 +1,11 @@
 # FGDb coding rules
 
-**Draft v0 — proposed by Crdb Steward from existing practice, pending Vincent's approval.**
+**Version 0 — approved by Vincent Castilow on 2026-12-02.**
 
 > **FGL page.** Future Gadget Laboratories wrote this for FutureGadgetDatabases.
 > It is not a Cockroach Labs document.
 
-Use these proposed rules to review every FGDb feature PR. Copy the checklist into the PR body and cite the evidence for each applicable rule.
+Use these rules to review every FGDb feature PR. Copy the checklist into the PR body and cite the evidence for each applicable rule.
 
 ## Naming
 

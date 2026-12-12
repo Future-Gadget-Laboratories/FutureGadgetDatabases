@@ -21,7 +21,7 @@ These pages describe FutureGadgetDatabases. The product brief that you can paste
 | [backup.md](backup.md) | Logical backup and restore to a directory or S3 |
 | [backup-config.md](backup-config.md) | Backup configuration file and flags |
 | [contributing.md](contributing.md) | A first evening on the project |
-| [CODING-RULES.md](CODING-RULES.md) | Proposed coding rules and feature PR checklist |
+| [CODING-RULES.md](CODING-RULES.md) | Coding rules and feature PR checklist |
 | [features/README.md](features/README.md) | Feature documentation index and template |
 | [security.md](security.md) | How to report a vulnerability |
 | [roadmap.md](roadmap.md) | v23.2.15 pin, FGDb-by-default program, cleanroom work, then naming |

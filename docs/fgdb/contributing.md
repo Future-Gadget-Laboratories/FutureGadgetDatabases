@@ -5,7 +5,7 @@
 
 The rules are in [CONTRIBUTING.md](../../CONTRIBUTING.md). This page is a short path for a first change.
 
-The proposed feature PR review checklist is in [FGDb coding rules](CODING-RULES.md).
+The feature PR review checklist is in [FGDb coding rules](CODING-RULES.md).
 
 ## A useful first change
 
