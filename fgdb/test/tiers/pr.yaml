@@ -13,6 +13,7 @@ steps:
       - ./pkg/fgdbtest/faults
       - ./pkg/fgdbtest/harness
       - ./pkg/fgdbtest/invariants
+      - ./pkg/fgdbtest/invariants/bank
       - ./pkg/fgdbtest/prodimport
       - ./pkg/fgdbtest/record
       - ./pkg/fgdbtest/report
