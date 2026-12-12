@@ -67,11 +67,6 @@ func registerAcceptance(r registry.Registry) {
 		},
 		registry.OwnerDisasterRecovery: {
 			{
-				name:     "c2c",
-				fn:       runAcceptanceClusterReplication,
-				numNodes: 3,
-			},
-			{
 				name: "multitenant",
 				fn:   runAcceptanceMultitenant,
 			},

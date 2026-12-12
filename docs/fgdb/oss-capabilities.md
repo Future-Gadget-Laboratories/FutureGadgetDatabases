@@ -25,7 +25,7 @@ The manual self-hosted compile runs this target after its existing OSS build and
 
 | Claim | Check | Passing evidence |
 | --- | --- | --- |
-| OSS-001 | Candidate version identity | The P1 candidate binary reports `Distribution: FGDb`; `FGDB_EXPECT_GO`, when set, must match the existing version helper's check. |
+| OSS-001 | Candidate version identity | The version check accepts `Distribution: FGDb` or `Distribution: OSS`. A P1 candidate reports `FGDb`. If set, `FGDB_EXPECT_GO` must match the version output. |
 | OSS-002 | CSV IMPORT through the OSS path | A loopback HTTP fixture supplies two rows; the imported table contains exactly those IDs and values, with no extra rows. |
 | OSS-003 | Unsupported SQL BACKUP | `BACKUP INTO` returns SQLSTATE `XXC01` and the OSS statement-gate message. Success, syntax errors, permission errors, and connection failures all fail this check. |
 

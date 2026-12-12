@@ -25,6 +25,11 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/roachprod/prometheus"
 )
 
+var allTpccTargets = []string{
+	`tpcc.warehouse`, `tpcc.district`, `tpcc.customer`, `tpcc.history`,
+	`tpcc.order`, `tpcc.new_order`, `tpcc.item`, `tpcc.stock`, `tpcc.order_line`,
+}
+
 func registerExportParquet(r registry.Registry) {
 	// This test sets up a 3-node CRDB cluster on 8vCPU machines initialized with
 	// the TPC-C database containing 250 warehouses. Then, it executes 30 `EXPORT

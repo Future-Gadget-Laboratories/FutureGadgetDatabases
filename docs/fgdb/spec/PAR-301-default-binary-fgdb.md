@@ -3,9 +3,9 @@
 
 # PAR-301 — FGDb is the default binary
 
-**Status:** implementation specification for P1. This work depends on P1a, which updates the shared artifact verifier to accept `FGDb` and `OSS`; P1 does not change that verifier or any workflow.
+**Status:** implementation specification for P1. P1a updated the shared artifact verifier to accept `FGDb` and `OSS`. P1 uses the existing verifier and workflows.
 
-`docs/fgdb/spec/PAR-300` is the program specification expected in the sibling documentation change. This specification defines the P1 launcher, build, metadata, and clean distribution behavior.
+This specification defines the P1 launcher, build, metadata, and clean distribution behavior for the PAR-300 program.
 
 ## Behavior
 
@@ -39,7 +39,7 @@ The CLI root usage name and generated completion names follow the invoked execut
 
 ## References
 
-- [PAR-300 program specification](PAR-300-fgdb-program.md) (sibling documentation change)
+- [PAR-300 program specification](PAR-300-enterprise-default.md)
 - [PostgreSQL information functions reference](https://www.postgresql.org/docs/current/functions-info.html)
 - [Go command documentation](https://go.dev/doc/cmd)
 - [Cobra completion documentation](https://cobra.dev/docs/how-to-guides/shell-completion/)

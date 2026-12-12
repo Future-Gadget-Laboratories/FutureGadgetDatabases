@@ -69,7 +69,6 @@ go_test(
     embed = [":flowinfra"],
     deps = [
         "//pkg/base",
-        "//pkg/ccl/kvccl/kvtenantccl",
         "//pkg/gossip",
         "//pkg/kv",
         "//pkg/kv/kvpb",

@@ -55,7 +55,7 @@ disk faults NOT tested
 
 ## What the 3-node scenario proves
 
-Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario accepts the pinned previous binary at `Distribution: OSS` and requires the P1 candidate to report `Distribution: FGDb` after P1a updates the shared harness. This check is pending that prerequisite.
+Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that each binary prints `Distribution: FGDb` or `Distribution: OSS`. The pinned previous release prints `Distribution: OSS`. A P1 candidate prints `Distribution: FGDb`.
 
 It then:
 
@@ -175,7 +175,7 @@ bash build/fgdb/require-repo-commit_test.sh
 
 - `release-tag_test.sh` checks `build/fgdb/release-tag.sh`: which git tag is published, and which image tags that publish pushes.
 - `skip-duplicate-tag-build_test.sh` checks `build/fgdb/skip-duplicate-tag-build.sh` with a fixture in place of `curl`.
-- `verify-oss-binary_test.sh` checks `build/fgdb/verify-oss-binary.sh` against a stand-in binary that prints `Distribution: OSS`.
+- `verify-oss-binary_test.sh` checks `build/fgdb/verify-oss-binary.sh` against stand-in binaries that print `Distribution: FGDb` and `Distribution: OSS`, plus malformed and mismatched values.
 - `check-cache-dir_test.sh` checks `build/fgdb/runner/check-cache-dir.sh` with stand-in `findmnt` and `stat` programs.
 - `checksums_test.sh` checks `build/fgdb/runner/checksums.txt`: five fields per row, a 64-character hash, no duplicate keys, and rows for `actions-runner 2.338.0 linux-x64` and `bazelisk 1.29.0 linux-amd64`.
 - `token-input_test.sh` checks `build/fgdb/runner/token-input.sh`. An empty token and a symlink are refused. A token from a file or from stdin is trimmed.
@@ -213,7 +213,7 @@ go test -count=1 -v -timeout 50m ./pkg/fgdbtest/capabilities -run '^TestOSSCapab
 
 The job uploads `result.json` and `summary.md` from `FGDB_OUTPUT` as the `fgdb-oss-capabilities` artifact, including when the capability step fails. `FGDB_SOURCE_SHA` is the suite checkout. `FGDB_CANDIDATE_SHA256` is the published tarball. This job does not build the changed server.
 
-To run that on a laptop, point the variables at a binary that prints `Distribution: OSS`. When the binary comes from the release tarball, `LD_LIBRARY_PATH` is that tarball's `lib` directory. The test process passes its environment through to `cockroach`.
+To run that on a laptop, point the variables at a binary that prints `Distribution: FGDb` or `Distribution: OSS`. When the binary comes from the release tarball, `LD_LIBRARY_PATH` is that tarball's `lib` directory. The test process passes its environment through to `cockroach`.
 
 ```bash
 export FGDB_COCKROACH=/path/to/cockroach

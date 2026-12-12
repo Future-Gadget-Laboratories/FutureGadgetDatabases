@@ -21,9 +21,16 @@ These pages describe FutureGadgetDatabases. The product brief that you can paste
 | [backup.md](backup.md) | Logical backup and restore to a directory or S3 |
 | [backup-config.md](backup-config.md) | Backup configuration file and flags |
 | [contributing.md](contributing.md) | A first evening on the project |
+| [CODING-RULES.md](CODING-RULES.md) | Proposed coding rules and feature PR checklist |
+| [features/README.md](features/README.md) | Feature documentation index and template |
 | [security.md](security.md) | How to report a vulnerability |
-| [roadmap.md](roadmap.md) | v23.2.15 pin, then cleanroom work, then naming |
+| [roadmap.md](roadmap.md) | v23.2.15 pin, FGDb-by-default program, cleanroom work, then naming |
+| [spec/PAR-300-enterprise-default.md](spec/PAR-300-enterprise-default.md) | FGDb-by-default decisions, phase gates and test plan |
 | [spec/PAR-301-default-binary-fgdb.md](spec/PAR-301-default-binary-fgdb.md) | Default FGDb binary, legacy aliases, metadata, and acceptance evidence |
+| [ccl-retirement.md](ccl-retirement.md) | CCL retirement inventory and FGDb disposition |
+| [parity/PAR-300-ccl-rebuilds.md](parity/PAR-300-ccl-rebuilds.md) | Planned cleanroom rebuild gaps |
+| [parity/README.md](parity/README.md) | FGDb parity index and maintained registers |
+| [spec/ccl-features/README.md](spec/ccl-features/README.md) | Cleanroom feature-spec index and rules |
 | [spec/PAR-004-benchmark-harness.md](spec/PAR-004-benchmark-harness.md) | Proposed benchmark harness, result schema, and baseline gates |
 | [parity/PAR-207-v23.2.16-29-triage.md](parity/PAR-207-v23.2.16-29-triage.md) | Public v23.2.16–v23.2.29 fix-note triage against the v23.2.15 OSS pin |
 | [CLEANROOM.md](CLEANROOM.md) | How to rewrite newer behavior without copying proprietary code |

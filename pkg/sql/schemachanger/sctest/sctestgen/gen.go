@@ -58,7 +58,6 @@ var (
 		Factory string
 		Tests   []string
 		Files   []string
-		CCL     bool
 		out     string
 	}
 )
@@ -72,7 +71,6 @@ func init() {
 	flags.StringVar(&args.Package, "package", "", "name of the package")
 	flags.StringSliceVar(&args.Tests, "tests", nil, "tests to generate")
 	flags.StringVar(&args.Suffix, "suffix", "", "tests to generate")
-	flags.BoolVar(&args.CCL, "ccl", false, "determines the header")
 	flags.StringVar(&args.out, "out", "", "output, stdout if empty")
 	app.Flags().AddFlagSet(flags)
 }
@@ -88,16 +86,6 @@ func main() {
 var templ = template.Must(template.New("t").Funcs(template.FuncMap{
 	"basename": filepath.Base,
 }).Parse(`
-{{- define "cclHeader" -}}
-// Copyright 2022 The Cockroach Authors.
-//
-// Licensed as a CockroachDB Enterprise file under the Cockroach Community
-// License (the "License"); you may not use this file except in compliance with
-// the License. You may obtain a copy of the License at
-//
-//     https://github.com/cockroachdb/cockroach/blob/master/licenses/CCL.txt
-{{- end }}
-
 {{- define "bslHeader" -}}
 // Copyright 2022 The Cockroach Authors.
 //
@@ -111,8 +99,7 @@ var templ = template.Must(template.New("t").Funcs(template.FuncMap{
 {{- end }}
 
 {{- define "header" }}
-{{- if .CCL }}{{ template "cclHeader" }}
-{{- else }}{{ template "bslHeader" }}{{ end }}
+{{- template "bslHeader" }}
 {{- end }}
 
 {{- template "header" . }}
