@@ -1,6 +1,6 @@
 # FGDb coding rules
 
-**Version 0 — approved by Vincent Castilow on 2026-12-02.**
+**Version 0 — approved by the maintainer on 2026-12-02.**
 
 > **FGL page.** Future Gadget Laboratories wrote this for FutureGadgetDatabases.
 > It is not a Cockroach Labs document.
