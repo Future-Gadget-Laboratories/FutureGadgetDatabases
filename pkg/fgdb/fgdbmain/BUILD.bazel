@@ -1,0 +1,16 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "fgdbmain",
+    srcs = ["main.go"],
+    importpath = "github.com/cockroachdb/cockroach/pkg/fgdb/fgdbmain",
+    visibility = ["//visibility:public"],
+    deps = ["//pkg/cli", "//pkg/fgdb/all", "//pkg/ui/distoss"],
+)
+
+go_test(
+    name = "fgdbmain_test",
+    srcs = ["main_test.go"],
+    embed = [":fgdbmain"],
+    deps = ["//pkg/build", "@com_github_stretchr_testify//require"],
+)

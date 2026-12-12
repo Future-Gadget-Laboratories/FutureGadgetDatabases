@@ -6,7 +6,7 @@ FutureGadgetDatabases (FGDb) is a distributed SQL database that you can run your
 
 **SQL** is the language you use to create tables and ask questions. FGDb speaks the PostgreSQL wire protocol on port 26257. Many PostgreSQL clients can connect. Not every PostgreSQL feature exists. For the feature list at this version, use the CockroachDB v23.2 docs linked below. Those docs describe the code this tree started from.
 
-Future Gadget Laboratories maintains this repository. Cockroach Labs wrote CockroachDB v23.2.15, which is the code this tree started from. The two projects are separate. The `cockroach` command in this pin still prints the CockroachDB name. That is the program name in the imported source. A later cleanup may change names. It has not happened yet.
+Future Gadget Laboratories maintains this repository. Cockroach Labs wrote CockroachDB v23.2.15, which is the code this tree started from. The two projects are separate. The primary binary is `fgdb`. The `cockroach` and `cockroach-oss` names remain compatible aliases for existing tooling and release layouts.
 
 CipherBank is a design partner and a supported consumer. FGDb is a public database project with its own docs, license rules, and release pins.
 
@@ -18,7 +18,7 @@ The version pin is **v23.2.15**.
 | --- | --- |
 | Upstream tree | [cockroachdb/cockroach](https://github.com/cockroachdb/cockroach) tag `v23.2.15`, commit `3497fb02dce0beb6fc2bbf76c1ed7ad69cc31344` |
 | Import commit in this repo | `a72022ff42bbceb6f0865b3b07e6fd6a9e94a6e1` |
-| Binary we ship | `cockroach-oss` (CCL-free). Bazel target `//pkg/cmd/cockroach-oss:cockroach-oss` |
+| Primary binary | `fgdb` (CCL-free). Bazel target `//pkg/cmd/fgdb:fgdb`; legacy `cockroach-oss` target remains available |
 | Current release | [`v23.2.15-fgdb.1`](https://github.com/Future-Gadget-Laboratories/FutureGadgetDatabases/releases/tag/v23.2.15-fgdb.1). The tarball has `cockroach` and `fgdb-backup`. |
 | Earlier release | [`v23.2.15-oss`](https://github.com/Future-Gadget-Laboratories/FutureGadgetDatabases/releases/tag/v23.2.15-oss). The tarball has `cockroach` and the GEOS libraries. It does not include `fgdb-backup`. |
 | Current image | `ghcr.io/future-gadget-laboratories/futuregadgetdatabases:v23.2.15-fgdb.1` |
@@ -42,17 +42,17 @@ A full build is heavy. A cold compile wants on the order of 32 GB of RAM, a larg
 
 ```bash
 ./dev doctor
-./dev build oss geos
-./artifacts/cockroach-oss version
+./dev build
+./bin/fgdb version
 ```
 
-The `Distribution` line should say `OSS`. If it does not, you built the wrong target. `./dev build` without `oss` produces a binary that links CCL code. That is not the binary this project ships.
+The `Distribution` line should say `FGDb`. The `cockroach` and `cockroach-oss` build names remain available as CCL-free compatibility aliases.
 
 Then start one node on your own computer. `--insecure` means no encryption and no login. Use it only for a local lab. Run this from the repository root:
 
 ```bash
 mkdir -p "$HOME/fgdb-lab"
-./artifacts/cockroach-oss start-single-node \
+./bin/fgdb start-single-node \
   --insecure \
   --store="$HOME/fgdb-lab/lab-single" \
   --listen-addr=localhost:26257 \
@@ -62,7 +62,7 @@ mkdir -p "$HOME/fgdb-lab"
 In a second terminal, from the same repository root:
 
 ```bash
-./artifacts/cockroach-oss sql --insecure --host=localhost:26257
+./bin/fgdb sql --insecure --host=localhost:26257
 ```
 
 [docs/fgdb/getting-started.md](docs/fgdb/getting-started.md) has the full lab, a three-node example, and a small schema. [docs/fgdb/operations.md](docs/fgdb/operations.md) shows how to turn telemetry off, what the license enforcer does in this tree, and what happens when you kill one node.

@@ -15,7 +15,7 @@ The registry has no field for a downstream product. A downstream need arrives as
 
 - Linux on x86-64. The 3-node steps start real `cockroach-oss` processes.
 - Go 1.21, the same version the release binary reports (`go1.21.12`).
-- A `cockroach-oss` binary that prints `Distribution: OSS`. A local build (`./dev build oss`) or the `v23.2.15-fgdb.1` tarball both work. The tarball's `lib/` directory has to sit next to the binary. The suite adds that directory to `LD_LIBRARY_PATH` when it is there.
+- A CCL-free candidate binary. P1 candidates report `Distribution: FGDb`; earlier pinned releases report `Distribution: OSS`. A local P1 build uses `./dev build` and `bin/fgdb`. The tarball's `lib/` directory has to sit next to the binary. The suite adds that directory to `LD_LIBRARY_PATH` when it is there.
 - For the logictest subset and kvnemesis, the repo's Bazel setup. Those two do not run if `bazel` is not on `PATH`. The report says they were not run. On the interim tier that is a failure, not a pass.
 
 ## Run a tier
@@ -55,7 +55,7 @@ disk faults NOT tested
 
 ## What the 3-node scenario proves
 
-Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that both print `Distribution: FGDb` or `Distribution: OSS`.
+Set `FGDB_COCKROACH` to the binary under test. For the rolling upgrade, also set `FGDB_PREVIOUS` to a different binary, usually the `v23.2.15-fgdb.1` release. The scenario checks that each binary prints `Distribution: FGDb` or `Distribution: OSS`. The pinned previous release prints `Distribution: OSS`. A P1 candidate prints `Distribution: FGDb`.
 
 It then:
 
@@ -213,7 +213,7 @@ go test -count=1 -v -timeout 50m ./pkg/fgdbtest/capabilities -run '^TestOSSCapab
 
 The job uploads `result.json` and `summary.md` from `FGDB_OUTPUT` as the `fgdb-oss-capabilities` artifact, including when the capability step fails. `FGDB_SOURCE_SHA` is the suite checkout. `FGDB_CANDIDATE_SHA256` is the published tarball. This job does not build the changed server.
 
-To run that on a laptop, point the variables at a binary that prints `Distribution: OSS`. When the binary comes from the release tarball, `LD_LIBRARY_PATH` is that tarball's `lib` directory. The test process passes its environment through to `cockroach`.
+To run that on a laptop, point the variables at a binary that prints `Distribution: FGDb` or `Distribution: OSS`. When the binary comes from the release tarball, `LD_LIBRARY_PATH` is that tarball's `lib` directory. The test process passes its environment through to `cockroach`.
 
 ```bash
 export FGDB_COCKROACH=/path/to/cockroach

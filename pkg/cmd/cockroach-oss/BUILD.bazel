@@ -7,8 +7,7 @@ go_library(
     importpath = "github.com/cockroachdb/cockroach/pkg/cmd/cockroach-oss",
     visibility = ["//visibility:private"],
     deps = [
-        "//pkg/cli",
-        "//pkg/ui/distoss",
+        "//pkg/fgdb/fgdbmain",
     ],
 )
 
@@ -24,7 +23,7 @@ disallowed_imports_test(
     disallowed_prefixes = [
         "pkg/ccl",
         "pkg/ui/distccl",
-        # The suite is test-only. The release binary must not link it.
+        "pkg/ui/workspaces/db-console/ccl",
         "pkg/fgdbtest",
     ],
 )

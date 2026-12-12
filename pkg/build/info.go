@@ -37,8 +37,8 @@ var (
 	cgoCompiler      = cgoVersion()
 	cgoTargetTriple  string
 	platform         = fmt.Sprintf("%s %s", runtime.GOOS, runtime.GOARCH)
-	// Distribution is changed by the CCL init-time hook in non-APL builds.
-	Distribution      = "OSS"
+	// Distribution identifies the FGDb binary independently of its license type.
+	Distribution      = "FGDb"
 	typ               string // Type of this build: <empty>, "development", or "release"
 	channel           string
 	envChannel        = envutil.EnvOrDefaultString("COCKROACH_CHANNEL", "unknown")

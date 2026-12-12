@@ -14,7 +14,7 @@ Follow-ups for a test-coverage pass. Nothing here was treated as a fact in the o
 5. **Spatial.** With the image's `/usr/local/lib/cockroach/libgeos.so`, `SELECT ST_IsValid('POINT(0 0)'::geometry)` should work. With the libraries renamed, the public error should be `geos: this operation is not available`. Confirm the search path `findLibraryDirectories` actually uses in the image, not only under `bazel test`.
 6. **JWT and OIDC.** JWT should fail with `JWT token authentication requires CCL features`. OIDC should leave the console with SSO disabled and the node still starting.
 7. **License enforcer off by default.** `SHOW` or the logs on a normal `start-single-node` should not mention throttling. Then, only if it is safe in a throwaway directory, `COCKROACH_ENABLE_LICENSE_ENFORCER=true` and record whether `No license installed…` appears. Do not point that experiment at a shared cluster.
-8. **`version` output.** `Distribution: OSS`, build type `release` on a release build, Go `go1.21.12`. This is what `verify-oss-binary.sh` checks. It was not run here.
+8. **`version` output.** `verify-oss-binary.sh` accepts `Distribution: FGDb` or `Distribution: OSS`. It also checks for build type `release` and the expected Go version, which defaults to `go1.21.12`. It was not run here.
 
 ## Code that was only partly traced
 
