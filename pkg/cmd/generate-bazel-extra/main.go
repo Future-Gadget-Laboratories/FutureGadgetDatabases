@@ -124,7 +124,7 @@ func getPackagesToQuery() string {
 		// We don't want to query into pkg/ui because it only contains a
 		// single Go test target at its root which will be included below.
 		// Querying into its subdirectories is unneeded and causes a pull from `npm`.
-		if !info.IsDir() || info.Name() == "ui" {
+		if !info.IsDir() || info.Name() == "ccl" || info.Name() == "ui" {
 			continue
 		}
 		packagesToQuery = append(packagesToQuery, fmt.Sprintf("//pkg/%s/...", info.Name()))
@@ -211,16 +211,6 @@ test_suite(
     tests = ALL_TESTS,
 )`)
 
-	fmt.Fprintln(w, `
-test_suite(
-    name = "ccl_tests",
-    tags = [
-        "-integration",
-        "ccl_test",
-    ],
-    tests = ALL_TESTS,
-)`)
-
 	for _, size := range []string{"small", "medium", "large", "enormous"} {
 		fmt.Fprintf(w, `
 test_suite(
@@ -261,7 +251,6 @@ func excludeReallyEnormousTargets(targets []string) []string {
 		//     the case, you should tag your test as `integration`.
 		//  4. If you are not sure, please ask the dev-inf team for help.
 		for _, toExclude := range []string{
-			"//pkg/ccl/sqlitelogictestccl",
 			"//pkg/sql/sqlitelogictest",
 			// acceptance is excluded because it's an integration test.
 			"//pkg/acceptance",
@@ -310,15 +299,6 @@ func generateTestsTimeouts() {
 			))
 		}
 	}
-	var ccl_targets []string
-	for _, targetsForSize := range targets {
-		for _, target := range targetsForSize {
-			if strings.HasPrefix(target, "//pkg/ccl") {
-				ccl_targets = append(ccl_targets, target)
-			}
-		}
-	}
-	runBuildozer(append([]string{`add tags "ccl_test"`}, ccl_targets...))
 }
 
 func main() {

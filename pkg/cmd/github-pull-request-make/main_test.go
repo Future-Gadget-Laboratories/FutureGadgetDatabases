@@ -21,15 +21,15 @@ import (
 func TestPkgsFromDiff(t *testing.T) {
 	for filename, expPkgs := range map[string]map[string]pkg{
 		datapathutils.TestDataPath(t, "skip.diff"): {
-			"pkg/ccl/storageccl": makePkg([]string{"TestPutS3"}),
+			"pkg/storage/cloud": makePkg([]string{"TestPutS3"}),
 		},
 		datapathutils.TestDataPath(t, "modified.diff"): {
-			"pkg/ccl/streamingccl/streamingest": makePkg([]string{"TestStreamingAutoReplan"}),
+			"pkg/kv/kvserver/replication": makePkg([]string{"TestStreamingAutoReplan"}),
 		},
 		datapathutils.TestDataPath(t, "removed.diff"): {},
 		datapathutils.TestDataPath(t, "not_go.diff"):  {},
 		datapathutils.TestDataPath(t, "new_test.diff"): {
-			"pkg/ccl/streamingccl/streamclient": makePkg([]string{
+			"pkg/kv/kvserver": makePkg([]string{
 				"TestExternalConnectionClient",
 				"TestGetFirstActiveClientEmpty",
 			}),

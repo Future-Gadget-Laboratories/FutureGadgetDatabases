@@ -28,8 +28,11 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/cmd/roachtest/spec"
 	"github.com/cockroachdb/cockroach/pkg/cmd/roachtest/test"
 	"github.com/cockroachdb/cockroach/pkg/jobs"
+	"github.com/cockroachdb/cockroach/pkg/jobs/jobspb"
 	"github.com/cockroachdb/cockroach/pkg/roachprod/install"
 	"github.com/cockroachdb/cockroach/pkg/roachprod/logger"
+	"github.com/cockroachdb/cockroach/pkg/testutils/jobutils"
+	"github.com/cockroachdb/cockroach/pkg/util/protoutil"
 	"github.com/cockroachdb/cockroach/pkg/util/randutil"
 	"github.com/cockroachdb/cockroach/pkg/util/timeutil"
 	"github.com/cockroachdb/cockroach/pkg/workload/histogram"
@@ -672,4 +675,53 @@ func writeCDCBenchStats(
 		return err
 	}
 	return nil
+}
+
+// changefeedInfo contains the job details inspected by the Apache CDC benchmarks.
+type changefeedInfo struct {
+	status        string
+	errMsg        string
+	startedTime   time.Time
+	statementTime time.Time
+	highwaterTime time.Time
+	finishedTime  time.Time
+}
+
+func (c *changefeedInfo) GetHighWater() time.Time    { return c.highwaterTime }
+func (c *changefeedInfo) GetFinishedTime() time.Time { return c.finishedTime }
+func (c *changefeedInfo) GetStatus() string          { return c.status }
+func (c *changefeedInfo) GetError() string           { return c.status }
+
+var _ jobInfo = (*changefeedInfo)(nil)
+
+func getChangefeedInfo(db *gosql.DB, jobID int) (*changefeedInfo, error) {
+	var status string
+	var payloadBytes, progressBytes []byte
+	if err := db.QueryRow(jobutils.InternalSystemJobsBaseQuery, jobID).Scan(&status, &payloadBytes, &progressBytes); err != nil {
+		return nil, err
+	}
+	var payload jobspb.Payload
+	if err := protoutil.Unmarshal(payloadBytes, &payload); err != nil {
+		return nil, err
+	}
+	var progress jobspb.Progress
+	if err := protoutil.Unmarshal(progressBytes, &progress); err != nil {
+		return nil, err
+	}
+	var highwaterTime time.Time
+	if highwater := progress.GetHighWater(); highwater != nil {
+		highwaterTime = highwater.GoTime()
+	}
+	return &changefeedInfo{
+		status: status, errMsg: payload.Error,
+		startedTime:   time.UnixMicro(payload.StartedMicros),
+		statementTime: payload.GetChangefeed().StatementTime.GoTime(),
+		highwaterTime: highwaterTime,
+		finishedTime:  time.UnixMicro(payload.FinishedMicros),
+	}, nil
+}
+
+// stopFeeds cancels any running feeds on the cluster to clean up repeated runs.
+func stopFeeds(db *gosql.DB) {
+	_, _ = db.Exec(`CANCEL JOBS (SELECT job_id FROM [SHOW JOBS] WHERE status = 'running')`)
 }

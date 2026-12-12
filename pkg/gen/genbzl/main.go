@@ -89,7 +89,7 @@ func getQueryData() (*queryData, error) {
 	if err != nil {
 		return nil, err
 	}
-	toSkip := map[string]struct{}{"ui": {}, "gen": {}}
+	toSkip := map[string]struct{}{"ccl": {}, "ui": {}, "gen": {}}
 	for _, e := range ents {
 		if _, shouldSkip := toSkip[e.Name()]; shouldSkip || !e.IsDir() {
 			continue

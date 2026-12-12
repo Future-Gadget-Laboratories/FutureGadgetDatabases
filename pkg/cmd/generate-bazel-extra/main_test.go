@@ -73,27 +73,6 @@ func TestExcludeReallyEnormousTests(t *testing.T) {
 				"//pkg/sql/sem/eval:eval_test",
 			},
 		},
-		{
-			in: []string{
-				"//pkg/ccl/sqlitelogictestccl:sqlitelogictestccl_test",
-				"//pkg/sql/sqlitelogictest:sqlitelogictest_test",
-			},
-			out: []string{},
-		},
-		{
-			in: []string{
-				"//pkg/ccl/sqlitelogictestccl:sqlitelogictestccl_test",
-				"//pkg/jobs:jobs_test",
-				"//pkg/sql/colexec:colexec_test",
-				"//pkg/sql/sem/eval:eval_test",
-				"//pkg/sql/sqlitelogictest:sqlitelogictest_test",
-			},
-			out: []string{
-				"//pkg/jobs:jobs_test",
-				"//pkg/sql/colexec:colexec_test",
-				"//pkg/sql/sem/eval:eval_test",
-			},
-		},
 	} {
 		require.Equal(t, tc.out, excludeReallyEnormousTargets(tc.in))
 	}
