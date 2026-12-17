@@ -227,7 +227,7 @@ describe("observeElementSize", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to window resize events when ResizeObserver is unavailable", () => {
+  it("falls back to window resize when ResizeObserver is missing", () => {
     window.ResizeObserver = undefined as unknown as typeof ResizeObserver;
     setRect(300, 200);
     const onChange = jest.fn();
