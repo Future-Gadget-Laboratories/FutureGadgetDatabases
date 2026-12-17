@@ -12,6 +12,7 @@ import React from "react";
 import _ from "lodash";
 import * as protos from "src/js/protos";
 import { AxisDomain } from "@cockroachlabs/cluster-ui";
+import { observeElementSize } from "@cockroachlabs/cluster-ui/src/util/elementSize";
 
 import {
   AxisProps,
@@ -188,6 +189,32 @@ function hoverTooltipPlugin(
   };
 }
 
+// responsiveWidthPlugin keeps the chart as wide as its container. It observes
+// the container from the chart's ready hook until the chart is destroyed. The
+// height stays fixed at `height`.
+function responsiveWidthPlugin(height: number) {
+  let stopObserving: (() => void) | undefined;
+  return {
+    hooks: {
+      ready: [
+        (u: uPlot) => {
+          stopObserving = observeElementSize(
+            u.root.parentElement,
+            ({ width }) => u.setSize({ width, height }),
+          );
+        },
+      ],
+      destroy: [
+        () => {
+          stopObserving?.();
+        },
+      ],
+    },
+  };
+}
+
+const chartHeight = 300;
+
 // configureUPlotLineChart constructs the uplot Options object based on
 // information about the metrics, axis, and data that we'd like to plot.
 // Most of the settings are defined as functions instead of static values
@@ -216,8 +243,9 @@ export function configureUPlotLineChart(
   // Please see https://github.com/leeoniya/uPlot/tree/master/docs for
   // information on how to construct this object.
   return {
-    width: 947,
-    height: 300,
+    // Replaced by responsiveWidthPlugin once the container is measured.
+    width: 0,
+    height: chartHeight,
     cursor: {
       lock: true,
       focus: {
@@ -318,6 +346,7 @@ export function configureUPlotLineChart(
         getLatestXAxisDomain().guideFormat,
         getLatestYAxisDomain().guideFormat,
       ),
+      responsiveWidthPlugin(chartHeight),
     ],
     hooks: {
       // setSelect is a hook that fires when a selection is made on the graph
