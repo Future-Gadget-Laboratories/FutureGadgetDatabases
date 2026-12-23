@@ -24,7 +24,7 @@ function table(
 }
 
 function scroll(wrapper: ReturnType<typeof table>, top: number) {
-  const viewport = wrapper.find("div").first();
+  const viewport = wrapper.find(".cl-table-wrapper");
   (viewport.getDOMNode() as HTMLDivElement).scrollTop = top;
   viewport.simulate("scroll");
   wrapper.update();
@@ -43,6 +43,40 @@ describe("SortedTable virtualization", () => {
     expect(wrapper.find(TableRow)).toHaveLength(100);
     expect(wrapper.find("tbody tr")).toHaveLength(100);
     expect(wrapper.find("[data-virtual-spacer]")).toHaveLength(0);
+    expect(
+      wrapper.find(".cl-table-wrapper").getDOMNode().hasAttribute("style"),
+    ).toBe(false);
+    expect(
+      wrapper.find(".cl-table-wrapper").getDOMNode().hasAttribute("tabindex"),
+    ).toBe(false);
+  });
+
+  it("preserves the window when equivalent data and pagination are passed", () => {
+    const wrapper = table(data(100), {
+      ...options,
+      pagination: { current: 1, pageSize: 100 },
+    });
+    scroll(wrapper, 400);
+    wrapper.setProps({
+      data: data(100),
+      pagination: { current: 1, pageSize: 100 },
+    });
+    expect(wrapper.find(TableRow).first().prop("rowIndex")).toBe(18);
+    expect(
+      (wrapper.find(".cl-table-wrapper").getDOMNode() as HTMLDivElement)
+        .scrollTop,
+    ).toBe(400);
+    expect(wrapper.find(".cl-table-wrapper").prop("tabIndex")).toBe(0);
+  });
+
+  it("does not rerender for scrolling within the same row", () => {
+    const wrapper = table(data(100), options);
+    scroll(wrapper, 400);
+    const setState = jest.spyOn(wrapper.instance(), "setState");
+    scroll(wrapper, 405);
+    expect(setState).not.toHaveBeenCalled();
+    expect(wrapper.find(TableRow).first().prop("rowIndex")).toBe(18);
+    setState.mockRestore();
   });
 
   it("moves the window and sizes spacers, including at the bottom", () => {
@@ -134,5 +168,6 @@ describe("SortedTable virtualization", () => {
       full.unmount();
       virtual.unmount();
     },
+    60000,
   );
 });

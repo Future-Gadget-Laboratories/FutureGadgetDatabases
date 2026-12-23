@@ -308,11 +308,14 @@ export class SortedTable<T> extends React.Component<
 
   componentDidUpdate(prevProps: SortedTableProps<T>): void {
     if (
-      prevProps.data !== this.props.data ||
-      prevProps.sortSetting !== this.props.sortSetting ||
-      prevProps.pagination !== this.props.pagination ||
-      prevProps.virtualized !== this.props.virtualized ||
-      prevProps.expandableConfig !== this.props.expandableConfig
+      this.props.virtualized &&
+      !this.props.expandableConfig &&
+      (prevProps.sortSetting?.columnTitle !==
+        this.props.sortSetting?.columnTitle ||
+        prevProps.sortSetting?.ascending !==
+          this.props.sortSetting?.ascending ||
+        prevProps.pagination?.current !== this.props.pagination?.current ||
+        prevProps.pagination?.pageSize !== this.props.pagination?.pageSize)
     ) {
       if (this.viewport.current) {
         this.viewport.current.scrollTop = 0;
@@ -331,7 +334,15 @@ export class SortedTable<T> extends React.Component<
       0,
       event.currentTarget.scrollTop - (header ? header.offsetHeight : 0),
     );
-    if (scrollTop !== this.state.scrollTop) {
+    const configuredRowHeight = this.props.virtualizedRowHeight;
+    const rowHeight =
+      Number.isFinite(configuredRowHeight) && configuredRowHeight > 0
+        ? configuredRowHeight
+        : 70;
+    if (
+      Math.floor(scrollTop / rowHeight) !==
+      Math.floor(this.state.scrollTop / rowHeight)
+    ) {
       this.setState({ scrollTop });
     }
   };
@@ -455,6 +466,7 @@ export class SortedTable<T> extends React.Component<
           ? {
               ref: this.viewport,
               onScroll: this.onVirtualScroll,
+              tabIndex: 0,
               style: { height, overflowY: "auto" as const },
             }
           : {})}
