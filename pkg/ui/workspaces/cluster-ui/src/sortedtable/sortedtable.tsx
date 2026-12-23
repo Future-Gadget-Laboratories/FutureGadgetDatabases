@@ -104,6 +104,13 @@ interface SortedTableProps<T> {
   loading?: boolean;
   loadingLabel?: string;
   disableSortSizeLimit?: number;
+  // Fixed-height windowing is opt-in. Rows must actually have the specified
+  // height (70px by default); expandable tables render every row. The viewport
+  // includes the header, and sorting or changing pages resets its scroll.
+  virtualized?: boolean;
+  virtualizedHeight?: number;
+  virtualizedRowHeight?: number;
+  virtualizedOverscan?: number;
   // empty state for table
   empty?: boolean;
   emptyProps?: EmptyPanelProps;
@@ -111,6 +118,7 @@ interface SortedTableProps<T> {
 
 interface SortedTableState {
   expandedRows: Set<string>;
+  scrollTop: number;
 }
 
 /**
@@ -293,6 +301,39 @@ export class SortedTable<T> extends React.Component<
   // will persist if the user navigates to a different page and back.
   state: SortedTableState = {
     expandedRows: new Set<string>(),
+    scrollTop: 0,
+  };
+
+  private viewport = React.createRef<HTMLDivElement>();
+
+  componentDidUpdate(prevProps: SortedTableProps<T>): void {
+    if (
+      prevProps.data !== this.props.data ||
+      prevProps.sortSetting !== this.props.sortSetting ||
+      prevProps.pagination !== this.props.pagination ||
+      prevProps.virtualized !== this.props.virtualized ||
+      prevProps.expandableConfig !== this.props.expandableConfig
+    ) {
+      if (this.viewport.current) {
+        this.viewport.current.scrollTop = 0;
+      }
+      if (this.state.scrollTop !== 0) {
+        this.setState({ scrollTop: 0 });
+      }
+    }
+  }
+
+  private onVirtualScroll = (event: React.UIEvent<HTMLDivElement>): void => {
+    // The header shares the scroll container; account for its height when
+    // translating the scroll position into a body row index.
+    const header = event.currentTarget.querySelector("thead");
+    const scrollTop = Math.max(
+      0,
+      event.currentTarget.scrollTop - (header ? header.offsetHeight : 0),
+    );
+    if (scrollTop !== this.state.scrollTop) {
+      this.setState({ scrollTop });
+    }
   };
 
   getItemAt(rowIndex: number): T {
@@ -367,13 +408,57 @@ export class SortedTable<T> extends React.Component<
     const tableWrapperClass = cx("cl-table-wrapper", tableWrapperClassName);
     const tableStyleClass = cx("sort-table", className);
     const noResultsClass = cx("table__no-results");
+    const virtualized = this.props.virtualized && !expandableConfig;
+    const positive = (value: number, fallback: number): number =>
+      Number.isFinite(value) && value > 0 ? value : fallback;
+    const height = positive(this.props.virtualizedHeight, 600);
+    const rowHeight = positive(this.props.virtualizedRowHeight, 70);
+    const overscan =
+      Number.isFinite(this.props.virtualizedOverscan) &&
+      this.props.virtualizedOverscan >= 0
+        ? Math.floor(this.props.virtualizedOverscan)
+        : 5;
+    const visibleStart = Math.min(
+      Math.floor(this.state.scrollTop / rowHeight),
+      Math.max(0, count - Math.ceil(height / rowHeight)),
+    );
+    const start = virtualized ? Math.max(0, visibleStart - overscan) : 0;
+    const end = virtualized
+      ? Math.min(
+          count,
+          visibleStart + Math.ceil(height / rowHeight) + overscan + 1,
+        )
+      : count;
+    const spacer = (key: string, rows: number): React.ReactNode =>
+      rows > 0 && (
+        <tr key={key} data-virtual-spacer={key}>
+          <td
+            colSpan={Math.max(1, columns.length)}
+            style={{
+              height: rows * rowHeight,
+              padding: 0,
+              border: 0,
+              lineHeight: 0,
+            }}
+          />
+        </tr>
+      );
 
     if (empty) {
       return <EmptyPanel {...emptyProps} />;
     }
 
     return (
-      <div className={tableWrapperClass}>
+      <div
+        className={tableWrapperClass}
+        {...(virtualized
+          ? {
+              ref: this.viewport,
+              onScroll: this.onVirtualScroll,
+              style: { height, overflowY: "auto" as const },
+            }
+          : {})}
+      >
         <table className={tableStyleClass}>
           <TableHead
             columns={columns}
@@ -383,17 +468,22 @@ export class SortedTable<T> extends React.Component<
             firstCellBordered={firstCellBordered}
           />
           <tbody>
+            {!loading && virtualized && spacer("before", start)}
             {!loading &&
-              times(count, (rowIndex: number) => (
-                <TableRow
-                  key={"row" + rowIndex}
-                  columns={columns}
-                  expandableConfig={expandableConfig}
-                  firstCellBordered={firstCellBordered}
-                  rowIndex={rowIndex}
-                  rowClass={rowClass}
-                />
-              ))}
+              times(end - start, (index: number) => {
+                const rowIndex = start + index;
+                return (
+                  <TableRow
+                    key={"row" + rowIndex}
+                    columns={columns}
+                    expandableConfig={expandableConfig}
+                    firstCellBordered={firstCellBordered}
+                    rowIndex={rowIndex}
+                    rowClass={rowClass}
+                  />
+                );
+              })}
+            {!loading && virtualized && spacer("after", count - end)}
           </tbody>
         </table>
         {loading && <TableSpinner loadingLabel={loadingLabel} />}
