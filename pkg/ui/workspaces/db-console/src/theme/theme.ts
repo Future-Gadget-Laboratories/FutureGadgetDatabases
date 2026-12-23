@@ -12,6 +12,9 @@ const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
 const listeners = new Set<ThemeListener>();
 let stopInit: (() => void) | null = null;
+// The last preference this page set or loaded. It keeps a choice in effect
+// when storage cannot save it, so toggles and system changes still honor it.
+let activePreference: ThemePreference | null = null;
 
 // Storage, matchMedia and document can be missing or throw (SSR, Jest,
 // restricted storage). Theme code must never break the page because of them.
@@ -53,6 +56,14 @@ export function getStoredPreference(): ThemePreference {
   return isPreference(stored) ? stored : "system";
 }
 
+/**
+ * The preference in effect: the last one set or loaded on this page, else the
+ * saved one, else "system".
+ */
+export function getActivePreference(): ThemePreference {
+  return activePreference ?? getStoredPreference();
+}
+
 /** The theme shown for a preference. "system" follows prefers-color-scheme. */
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   if (preference === "light" || preference === "dark") {
@@ -81,13 +92,19 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
 
 /** Saves the preference, then applies it. A failed save still applies it. */
 export function setThemePreference(preference: ThemePreference): ResolvedTheme {
+  activePreference = preference;
   safely(() => getStorage()?.setItem(THEME_STORAGE_KEY, preference), undefined);
   return applyTheme(preference);
 }
 
-/** The theme currently in effect for the saved preference. */
+/** The theme currently in effect for the active preference. */
 export function getCurrentTheme(): ResolvedTheme {
-  return resolveTheme(getStoredPreference());
+  return resolveTheme(getActivePreference());
+}
+
+/** Forgets the in-memory preference. For tests that reset theme state. */
+export function resetThemeStateForTests(): void {
+  activePreference = null;
 }
 
 /** Switches light and dark, saves the explicit choice, and returns the theme. */
@@ -113,38 +130,43 @@ export function initTheme(): () => void {
   if (stopInit) {
     stopInit();
   }
-  applyTheme(getStoredPreference());
+  const preference = getStoredPreference();
+  activePreference = preference;
+  applyTheme(preference);
 
   const media = getDarkMedia();
   const onSystemChange = () => {
-    if (getStoredPreference() === "system") {
+    if (getActivePreference() === "system") {
       applyTheme("system");
     }
   };
-  if (media) {
-    if (typeof media.addEventListener === "function") {
+  // Listener calls can throw in odd browsers, so they are guarded like storage.
+  safely(() => {
+    if (media && typeof media.addEventListener === "function") {
       media.addEventListener("change", onSystemChange);
-    } else if (typeof media.addListener === "function") {
+    } else if (media && typeof media.addListener === "function") {
       // Older Safari only supports the deprecated API.
       media.addListener(onSystemChange);
     }
-  }
+  }, undefined);
 
   const onStorage = (event: StorageEvent) => {
     if (event.key === THEME_STORAGE_KEY || event.key === null) {
-      applyTheme(getStoredPreference());
+      const saved = getStoredPreference();
+      activePreference = saved;
+      applyTheme(saved);
     }
   };
   safely(() => window.addEventListener("storage", onStorage), undefined);
 
   const stop = () => {
-    if (media) {
-      if (typeof media.removeEventListener === "function") {
+    safely(() => {
+      if (media && typeof media.removeEventListener === "function") {
         media.removeEventListener("change", onSystemChange);
-      } else if (typeof media.removeListener === "function") {
+      } else if (media && typeof media.removeListener === "function") {
         media.removeListener(onSystemChange);
       }
-    }
+    }, undefined);
     safely(() => window.removeEventListener("storage", onStorage), undefined);
     if (stopInit === stop) {
       stopInit = null;

@@ -6,65 +6,71 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import ThemeToggle from "./ThemeToggle";
-import { THEME_STORAGE_KEY } from "./theme";
+import { resetThemeStateForTests, THEME_STORAGE_KEY } from "./theme";
 
 const themeAttribute = () =>
   document.documentElement.getAttribute("data-theme");
 
+const darkToggle = () => screen.getByRole("button", { name: "Dark theme" });
+
 describe("ThemeToggle", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    resetThemeStateForTests();
     document.documentElement.removeAttribute("data-theme");
   });
 
-  it("renders a native button that offers the dark theme by default", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("renders a native button that is not pressed by default", () => {
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", {
-      name: "Switch to dark theme",
-    });
+    const button = darkToggle();
     expect(button.tagName).toBe("BUTTON");
     expect(button.getAttribute("type")).toBe("button");
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("toggles the theme, aria-pressed and label on click", () => {
+  it("toggles the theme and aria-pressed on click", () => {
     render(<ThemeToggle />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Switch to dark theme" }),
-    );
+    fireEvent.click(darkToggle());
 
     expect(themeAttribute()).toBe("dark");
-    const dark = screen.getByRole("button", {
-      name: "Switch to light theme",
-    });
-    expect(dark.getAttribute("aria-pressed")).toBe("true");
+    expect(darkToggle().getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(dark);
+    fireEvent.click(darkToggle());
     expect(themeAttribute()).toBeNull();
-    expect(
-      screen
-        .getByRole("button", { name: "Switch to dark theme" })
-        .getAttribute("aria-pressed"),
-    ).toBe("false");
+    expect(darkToggle().getAttribute("aria-pressed")).toBe("false");
   });
 
   it("persists each click under the storage key", () => {
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", {
-      name: "Switch to dark theme",
-    });
-    fireEvent.click(button);
+    fireEvent.click(darkToggle());
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    fireEvent.click(button);
+    fireEvent.click(darkToggle());
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light");
   });
 
-  it("starts in the saved dark theme", () => {
+  it("starts pressed in the saved dark theme", () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
     render(<ThemeToggle />);
-    const button = screen.getByRole("button", {
-      name: "Switch to light theme",
+    expect(darkToggle().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps toggling when storage throws", () => {
+    jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage denied");
     });
-    expect(button.getAttribute("aria-pressed")).toBe("true");
+    jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("storage denied");
+    });
+    render(<ThemeToggle />);
+    fireEvent.click(darkToggle());
+    expect(themeAttribute()).toBe("dark");
+    expect(darkToggle().getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(darkToggle());
+    expect(themeAttribute()).toBeNull();
+    expect(darkToggle().getAttribute("aria-pressed")).toBe("false");
   });
 });

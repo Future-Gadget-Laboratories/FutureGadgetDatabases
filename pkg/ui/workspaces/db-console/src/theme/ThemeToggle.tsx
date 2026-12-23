@@ -23,15 +23,17 @@ export default function ThemeToggle() {
   }, []);
 
   const isDark = theme === "dark";
-  const label = isDark ? "Switch to light theme" : "Switch to dark theme";
+  // The accessible name stays fixed; aria-pressed carries the state. A changing
+  // name would be announced together with "pressed".
+  const hint = isDark ? "Switch to light theme" : "Switch to dark theme";
 
   return (
     <button
       type="button"
       className="theme-toggle"
       aria-pressed={isDark}
-      aria-label={label}
-      title={label}
+      aria-label="Dark theme"
+      title={hint}
       onClick={() => toggleTheme()}
     >
       <svg
