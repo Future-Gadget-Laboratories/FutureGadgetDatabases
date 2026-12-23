@@ -51,7 +51,7 @@ function resolved(
   return value.toLowerCase();
 }
 
-test("tokens match the light palette and leave dark overrides empty", () => {
+test("tokens match the light palette and dark block mirrors token names", () => {
   const colors = read("src/core/colors.module.scss");
   const palette = read("src/core/palette.module.scss");
   const source = read("src/core/tokens.scss");
@@ -73,7 +73,20 @@ test("tokens match the light palette and leave dark overrides empty", () => {
       resolved(name, variables),
     );
   });
-  const dark = source.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
-  expect(dark).not.toBeNull();
-  expect(dark[1]).not.toMatch(/--[\w-]+\s*:/);
+  expect(root[1]).toMatch(/color-scheme:\s*light;/);
+  const darkBlock = source.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  expect(darkBlock).not.toBeNull();
+  expect(darkBlock[1]).toMatch(/color-scheme:\s*dark;/);
+  const dark = definitions(
+    darkBlock[1],
+    /--fgdb-color-([\w-]+)\s*:\s*([^;\s]+)\s*;/g,
+  );
+  // Parity: dark redefines exactly the tokens defined on :root, no more, no less.
+  expect(Array.from(dark.keys()).sort((a, b) => a.localeCompare(b))).toEqual(
+    Array.from(tokens.keys()).sort((a, b) => a.localeCompare(b)),
+  );
+  // Every dark value resolves to a hex color through the dark block.
+  dark.forEach((_value, name) => {
+    expect(resolved(name, dark)).toMatch(/^#[0-9a-f]+$/);
+  });
 });

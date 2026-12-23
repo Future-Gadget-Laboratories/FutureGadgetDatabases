@@ -1,0 +1,30 @@
+// Copyright 2026 Future Gadget Laboratories.
+//
+// Licensed under the Apache License, Version 2.0. See licenses/APL.txt.
+
+.theme-toggle
+  display inline-flex
+  flex 0 0 auto
+  align-items center
+  justify-content center
+  width 32px
+  height 32px
+  margin-left 8px
+  padding 0
+  border 1px solid var(--fgdb-color-button-border)
+  border-radius 4px
+  background-color var(--fgdb-color-white)
+  color var(--fgdb-color-secondary-text)
+  cursor pointer
+
+  &:hover
+    border-color var(--fgdb-color-checkbox-border-hover)
+    color var(--fgdb-color-primary-text)
+
+  &[aria-pressed="true"]
+    border-color var(--fgdb-color-link)
+    color var(--fgdb-color-link)
+
+  &:focus-visible
+    outline 2px solid var(--fgdb-color-link)
+    outline-offset 2px
