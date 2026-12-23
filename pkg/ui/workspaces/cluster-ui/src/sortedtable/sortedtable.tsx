@@ -307,15 +307,19 @@ export class SortedTable<T> extends React.Component<
   private viewport = React.createRef<HTMLDivElement>();
 
   componentDidUpdate(prevProps: SortedTableProps<T>): void {
+    const virtualized =
+      !!this.props.virtualized && !this.props.expandableConfig;
+    const wasVirtualized =
+      !!prevProps.virtualized && !prevProps.expandableConfig;
     if (
-      this.props.virtualized &&
-      !this.props.expandableConfig &&
-      (prevProps.sortSetting?.columnTitle !==
-        this.props.sortSetting?.columnTitle ||
-        prevProps.sortSetting?.ascending !==
-          this.props.sortSetting?.ascending ||
-        prevProps.pagination?.current !== this.props.pagination?.current ||
-        prevProps.pagination?.pageSize !== this.props.pagination?.pageSize)
+      virtualized !== wasVirtualized ||
+      (virtualized &&
+        (prevProps.sortSetting?.columnTitle !==
+          this.props.sortSetting?.columnTitle ||
+          prevProps.sortSetting?.ascending !==
+            this.props.sortSetting?.ascending ||
+          prevProps.pagination?.current !== this.props.pagination?.current ||
+          prevProps.pagination?.pageSize !== this.props.pagination?.pageSize))
     ) {
       if (this.viewport.current) {
         this.viewport.current.scrollTop = 0;
@@ -326,6 +330,11 @@ export class SortedTable<T> extends React.Component<
     }
   }
 
+  private virtualRowHeight(): number {
+    const height = this.props.virtualizedRowHeight;
+    return Number.isFinite(height) && height > 0 ? height : 70;
+  }
+
   private onVirtualScroll = (event: React.UIEvent<HTMLDivElement>): void => {
     // The header shares the scroll container; account for its height when
     // translating the scroll position into a body row index.
@@ -334,11 +343,7 @@ export class SortedTable<T> extends React.Component<
       0,
       event.currentTarget.scrollTop - (header ? header.offsetHeight : 0),
     );
-    const configuredRowHeight = this.props.virtualizedRowHeight;
-    const rowHeight =
-      Number.isFinite(configuredRowHeight) && configuredRowHeight > 0
-        ? configuredRowHeight
-        : 70;
+    const rowHeight = this.virtualRowHeight();
     if (
       Math.floor(scrollTop / rowHeight) !==
       Math.floor(this.state.scrollTop / rowHeight)
@@ -423,7 +428,7 @@ export class SortedTable<T> extends React.Component<
     const positive = (value: number, fallback: number): number =>
       Number.isFinite(value) && value > 0 ? value : fallback;
     const height = positive(this.props.virtualizedHeight, 600);
-    const rowHeight = positive(this.props.virtualizedRowHeight, 70);
+    const rowHeight = this.virtualRowHeight();
     const overscan =
       Number.isFinite(this.props.virtualizedOverscan) &&
       this.props.virtualizedOverscan >= 0

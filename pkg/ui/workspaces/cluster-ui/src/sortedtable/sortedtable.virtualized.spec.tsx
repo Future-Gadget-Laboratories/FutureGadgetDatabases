@@ -40,6 +40,7 @@ describe("SortedTable virtualization", () => {
 
   it("preserves the default full table", () => {
     const wrapper = table(data(100));
+    const baseline = table(data(1));
     expect(wrapper.find(TableRow)).toHaveLength(100);
     expect(wrapper.find("tbody tr")).toHaveLength(100);
     expect(wrapper.find("[data-virtual-spacer]")).toHaveLength(0);
@@ -49,7 +50,39 @@ describe("SortedTable virtualization", () => {
     expect(
       wrapper.find(".cl-table-wrapper").getDOMNode().hasAttribute("tabindex"),
     ).toBe(false);
+    expect(baseline.getDOMNode().outerHTML).toBe(
+      '<div class="cl-table-wrapper"><table class="sort-table"><thead><tr class="head-wrapper__row head-wrapper__row--header"><th class="head-wrapper__cell sorted__cell sorted__cell--sortable"><div class="inner-content-wrapper"><span class="column-title">Value </span><span class="sortable__actions"></span></div></th></tr></thead><tbody><tr class="row-wrapper__row row-wrapper__row--body"><td class="row-wrapper__cell">0</td></tr></tbody></table></div>',
+    );
+    wrapper.unmount();
+    baseline.unmount();
   });
+
+  it.each(["virtualized", "expandableConfig"])(
+    "resets the window when %s disables and re-enables virtualization",
+    toggle => {
+      const wrapper = table(data(100), options);
+      scroll(wrapper, 400);
+      expect(wrapper.find(TableRow).first().text()).toBe("18");
+      if (toggle === "virtualized") {
+        wrapper.setProps({ virtualized: false });
+        (
+          wrapper.find(".cl-table-wrapper").getDOMNode() as HTMLDivElement
+        ).scrollTop = 0;
+        wrapper.setProps({ virtualized: true });
+      } else {
+        wrapper.setProps({
+          expandableConfig: { expansionKey: String, expandedContent: String },
+        });
+        (
+          wrapper.find(".cl-table-wrapper").getDOMNode() as HTMLDivElement
+        ).scrollTop = 0;
+        wrapper.setProps({ expandableConfig: undefined });
+      }
+      expect(wrapper.find(TableRow).first().text()).toBe("0");
+      expect(wrapper.find('[data-virtual-spacer="before"]')).toHaveLength(0);
+      wrapper.unmount();
+    },
+  );
 
   it("preserves the window when equivalent data and pagination are passed", () => {
     const wrapper = table(data(100), {
@@ -152,21 +185,26 @@ describe("SortedTable virtualization", () => {
     count => {
       const rows = data(count);
       let start = Date.now();
-      const full = table(rows);
-      const fullMs = Date.now() - start;
-      start = Date.now();
-      const virtual = table(rows, options);
-      const virtualMs = Date.now() - start;
-      // The benchmark output is recorded for the change report.
-      // eslint-disable-next-line no-console
-      console.log(
-        `SortedTable ${count} rows: full ${fullMs}ms, virtualized ${virtualMs}ms`,
-      );
-      expect(virtual.find(TableRow).length).toBeLessThan(
-        full.find(TableRow).length,
-      );
-      full.unmount();
-      virtual.unmount();
+      let full: ReturnType<typeof table>;
+      let virtual: ReturnType<typeof table>;
+      try {
+        full = table(rows);
+        const fullMs = Date.now() - start;
+        start = Date.now();
+        virtual = table(rows, options);
+        const virtualMs = Date.now() - start;
+        // The benchmark output is recorded for the change report.
+        // eslint-disable-next-line no-console
+        console.log(
+          `SortedTable ${count} rows: full ${fullMs}ms, virtualized ${virtualMs}ms`,
+        );
+        expect(virtual.find(TableRow).length).toBeLessThan(
+          full.find(TableRow).length,
+        );
+      } finally {
+        if (full) full.unmount();
+        if (virtual) virtual.unmount();
+      }
     },
     60000,
   );
