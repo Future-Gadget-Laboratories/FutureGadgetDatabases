@@ -2,13 +2,13 @@
 //
 // Licensed under the Apache License, Version 2.0. See licenses/APL.txt.
 
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
 
 import { paletteInventory } from "./paletteInventory";
 
 const read = (path: string): string => readFileSync(resolve(path), "utf8");
-// The semantic secondary text color differs from the shortcut of that name.
+// Keep the suffix: colors--secondary-text would otherwise collide and differs in value.
 const tokenName = (name: string): string =>
   name === "secondary-text-color"
     ? name
@@ -24,6 +24,16 @@ function definitions(source: string, pattern: RegExp): Map<string, string> {
     result.set(match[1], match[2]);
   }
   return result;
+}
+
+function variableDefinitions(source: string): Map<string, string> {
+  const variables = definitions(
+    source,
+    /^\$([\w-]+)\s*[:=]\s*(#[\da-fA-F]+|\$[\w-]+)/gm,
+  );
+  const definitionLines = source.match(/^\s*\$[\w-]+\s*[:=]/gm) || [];
+  expect(variables.size).toBe(definitionLines.length);
+  return variables;
 }
 
 function resolved(
@@ -46,10 +56,14 @@ function resolved(
 test("tokens match the light palette and leave dark overrides empty", () => {
   const colors = read("src/components/core/colors.styl");
   const source = read("src/theme/tokens.css");
-  const variables = definitions(
-    `${colors}\n${paletteInventory}`,
-    /^\$([\w-]+)\s*[:=]\s*(#[\da-fA-F]+|\$[\w-]+)/gm,
-  );
+  const variables = variableDefinitions(`${colors}\n${paletteInventory}`);
+  // Bazel uses the mirror; outside Bazel, also check it against the live palette.
+  const livePalette = "styl/base/palette.styl";
+  if (existsSync(resolve(livePalette))) {
+    expect(variableDefinitions(paletteInventory)).toEqual(
+      variableDefinitions(read(livePalette)),
+    );
+  }
   const root = source.match(/:root\s*\{([^}]*)\}/);
   expect(root).not.toBeNull();
   const tokens = definitions(

@@ -6,7 +6,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 
 const read = (path: string): string => readFileSync(resolve(path), "utf8");
-// The semantic secondary text color differs from the shortcut of that name.
+// Keep the suffix: colors--secondary-text would otherwise collide and differs in value.
 const tokenName = (name: string): string =>
   name === "secondary-text-color"
     ? name
@@ -22,6 +22,16 @@ function definitions(source: string, pattern: RegExp): Map<string, string> {
     result.set(match[1], match[2]);
   }
   return result;
+}
+
+function variableDefinitions(source: string): Map<string, string> {
+  const variables = definitions(
+    source,
+    /^\$([\w-]+)\s*[:=]\s*(#[\da-fA-F]+|\$[\w-]+)/gm,
+  );
+  const definitionLines = source.match(/^\s*\$[\w-]+\s*[:=]/gm) || [];
+  expect(variables.size).toBe(definitionLines.length);
+  return variables;
 }
 
 function resolved(
@@ -45,10 +55,7 @@ test("tokens match the light palette and leave dark overrides empty", () => {
   const colors = read("src/core/colors.module.scss");
   const palette = read("src/core/palette.module.scss");
   const source = read("src/core/tokens.scss");
-  const variables = definitions(
-    `${colors}\n${palette}`,
-    /^\$([\w-]+)\s*[:=]\s*(#[\da-fA-F]+|\$[\w-]+)/gm,
-  );
+  const variables = variableDefinitions(`${colors}\n${palette}`);
   const root = source.match(/:root\s*\{([^}]*)\}/);
   expect(root).not.toBeNull();
   const tokens = definitions(
