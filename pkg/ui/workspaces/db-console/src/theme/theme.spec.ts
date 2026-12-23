@@ -4,6 +4,7 @@
 
 import {
   applyTheme,
+  getActivePreference,
   getStoredPreference,
   initTheme,
   resetThemeStateForTests,
@@ -148,9 +149,69 @@ describe("theme", () => {
       new StorageEvent("storage", {
         key: THEME_STORAGE_KEY,
         newValue: "dark",
+        storageArea: window.localStorage,
       }),
     );
     expect(themeAttribute()).toBe("dark");
+  });
+
+  it("ignores a null-key event from sessionStorage after a failed save", () => {
+    breakStorage();
+    stop = initTheme();
+    expect(setThemePreference("dark")).toBe("dark");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: null,
+        storageArea: window.sessionStorage,
+      }),
+    );
+    expect(themeAttribute()).toBe("dark");
+  });
+
+  it("applies the saved value on a localStorage theme-key event", () => {
+    stop = initTheme();
+    setThemePreference("dark");
+    window.localStorage.setItem(THEME_STORAGE_KEY, "light");
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: THEME_STORAGE_KEY,
+        storageArea: window.localStorage,
+      }),
+    );
+    expect(themeAttribute()).toBeNull();
+  });
+
+  it("keeps an unsaved choice when initTheme runs again", () => {
+    breakStorage();
+    setThemePreference("dark");
+    stop = initTheme();
+    expect(themeAttribute()).toBe("dark");
+    expect(getActivePreference()).toBe("dark");
+  });
+
+  it("removes the media listener with the method that added it", () => {
+    const calls: string[] = [];
+    const legacyListeners = new Set<MediaListener>();
+    const legacy = {
+      matches: false,
+      addListener: (listener: MediaListener) => {
+        calls.push("add");
+        legacyListeners.add(listener);
+      },
+      removeListener: (listener: MediaListener) => {
+        calls.push("remove");
+        legacyListeners.delete(listener);
+      },
+    };
+    window.matchMedia = jest.fn(
+      () => legacy,
+    ) as unknown as typeof window.matchMedia;
+    stop = initTheme();
+    expect(calls).toEqual(["add"]);
+    stop();
+    stop = null;
+    expect(calls).toEqual(["add", "remove"]);
+    expect(legacyListeners.size).toBe(0);
   });
 
   it("toggles between light and dark and saves the explicit choice", () => {

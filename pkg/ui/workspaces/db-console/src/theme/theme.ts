@@ -130,7 +130,8 @@ export function initTheme(): () => void {
   if (stopInit) {
     stopInit();
   }
-  const preference = getStoredPreference();
+  // Keep an in-memory choice that storage may not have saved.
+  const preference = activePreference ?? getStoredPreference();
   activePreference = preference;
   applyTheme(preference);
 
@@ -140,17 +141,29 @@ export function initTheme(): () => void {
       applyTheme("system");
     }
   };
+  // Remove the listener with the same method that added it.
+  let unregisterMedia: (() => void) | null = null;
   // Listener calls can throw in odd browsers, so they are guarded like storage.
   safely(() => {
     if (media && typeof media.addEventListener === "function") {
       media.addEventListener("change", onSystemChange);
+      unregisterMedia = () =>
+        media.removeEventListener("change", onSystemChange);
     } else if (media && typeof media.addListener === "function") {
       // Older Safari only supports the deprecated API.
       media.addListener(onSystemChange);
+      unregisterMedia = () => media.removeListener(onSystemChange);
     }
   }, undefined);
 
   const onStorage = (event: StorageEvent) => {
+    // sessionStorage.clear() can send key null, and other areas are unrelated.
+    // Ignore events from any area other than localStorage, or when the area
+    // cannot be read.
+    const area = safely(() => event.storageArea, null);
+    if (!area || area !== getStorage()) {
+      return;
+    }
     if (event.key === THEME_STORAGE_KEY || event.key === null) {
       const saved = getStoredPreference();
       activePreference = saved;
@@ -160,13 +173,7 @@ export function initTheme(): () => void {
   safely(() => window.addEventListener("storage", onStorage), undefined);
 
   const stop = () => {
-    safely(() => {
-      if (media && typeof media.removeEventListener === "function") {
-        media.removeEventListener("change", onSystemChange);
-      } else if (media && typeof media.removeListener === "function") {
-        media.removeListener(onSystemChange);
-      }
-    }, undefined);
+    safely(() => unregisterMedia?.(), undefined);
     safely(() => window.removeEventListener("storage", onStorage), undefined);
     if (stopInit === stop) {
       stopInit = null;
