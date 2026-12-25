@@ -15,6 +15,7 @@ CCL means the CockroachDB Community License. This program makes FGDb the default
 4. **Target behavior (delivered in P3):** Update checks will use Future Gadget Laboratories GitHub Releases. Diagnostics reporting and crash reports will default off and have no default endpoint until FGL operates its own. Until P3, current diagnostics defaults remain as documented in [operations.md](../operations.md).
 5. SQL proxy, tenant cost control, physical cluster replication (PCR), logical data replication (LDR), GSSAPI/Kerberos login, telemetry logging and the console node map remain product gaps with a planned FGDb rebuild, designed to be more robust and secure.
 6. The final license phase makes LICENSE and NOTICE Apache-only and removes `licenses/CCL.txt`, after quarantine has left the public repository.
+7. **Target behavior (delivered in P3):** FGDb will remove the Apache-side license checks and the license throttle so no feature depends on a license key. Until P3, see [operations.md](../operations.md#license-enforcer) for current license behavior.
 
 `pgcrypto` ciphers remain default-off while the decision is open; see [PAR-005](PAR-005-pgcrypto.md).
 
@@ -30,7 +31,7 @@ The order is binding. A phase is complete only when its listed acceptance checks
 | P1 — FGDb default binary | FGDb is the default build identity; legacy command names remain usable; the shipped binary reports FGDb and contains no CCL code. | Version output test; no-CCL CI guard; build/alias checks. |
 | P2 — Apache boundary decoupling | Apache tests, BUILD targets and generators do not depend on CCL packages. | `disallowed_imports` tests and repository boundary checks. |
 | PQ — quarantine move | CCL material is moved byte-for-byte with license files and headers into an excluded quarantine; all build, generator, lint, Sonar and coverage paths exclude it. | Hash/notice preservation review; build and tooling exclusion checks. |
-| P3 — defaults and policy | Apache-side license checks and the license throttle are removed so no feature depends on a license key; update checks, diagnostics/crash reporting, and role audit defaults follow Decisions 3–4, Phone-home policy, and Role audit levels; role audit level is configurable with `light` as default. | Focused behavior tests for settings, defaults, and disabled reporting. |
+| P3 — defaults and policy | Apache-side license checks and the license throttle are removed so no feature depends on a license key; update checks, diagnostics/crash reporting, and role audit defaults follow Decisions 3–4, Phone-home policy, and Role audit levels; role audit level is configurable with `light` as default. | Focused behavior tests for settings, defaults, and disabled reporting. Source review to verify that no license-key checks or throttle paths remain. Cluster tests without a license key. |
 | S — spec pass | Each assigned feature has a behavior-only spec based on public sources and, for permitted spec writers, quarantined reference; a different reviewer records a leakage verdict. | Spec acceptance cases and completed leakage-review fields. |
 | P4 — cleanroom replacements | Approved specs are implemented independently and their acceptance cases pass; no proprietary implementation or expression is used. | Feature conformance tests, cleanroom provenance review and boundary checks. |
 | P7 — docs and branding | User-facing product/build naming and feature docs describe the delivered behavior and supported aliases. | Docs link check, settings docs regeneration, version/output and documentation review. |
@@ -81,7 +82,7 @@ These are planned checks; this docs phase does not claim they have run.
 | P1 no linked CCL code | No-CCL CI guard | The default artifact's dependency/link boundary excludes CCL. |
 | P2 no Apache imports of CCL | `disallowed_imports` tests | Guarded Apache packages do not import CCL packages. |
 | PQ quarantine excluded | Build, generator, lint, Sonar and coverage exclusion checks | Quarantine does not enter product binaries or developer analysis. |
-| P3 safe defaults | Settings tests and diagnostics/crash-report default tests | The audit level defaults to `light`; reporting remains off with no endpoint by default. |
+| P3 safe defaults | Settings tests, diagnostics/crash-report default tests, source review, and cluster tests without a license key | The audit level defaults to `light`; reporting remains off with no endpoint by default. No license-key check or license throttle path remains. A cluster without a license key runs supported features without license-based throttling. |
 | S behavior specs accepted | Per-spec acceptance cases plus independent leakage review | Observable requirements are reviewable and contain no implementation expression. |
 | P4 replacement behavior | Feature acceptance/conformance tests | Each approved acceptance case passes against an independent FGDb implementation. |
 | P7 docs follow settings | Settings docs regeneration and docs link check | Published names and descriptions match setting metadata and link targets. |

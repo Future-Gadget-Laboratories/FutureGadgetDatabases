@@ -4,7 +4,7 @@ Licensed under the Apache License, Version 2.0. See licenses/APL.txt. -->
 
 # pgcrypto cipher conformance vectors
 
-**Status: RECORDED and APPROVED (D41, Vincent, 2026-11-18 8:43 PM MT); default stays OFF.**
+**Status: RECORDED and APPROVED (D41, maintainer approval, 2026-11-18 8:43 PM MT); default stays OFF.**
 
 `vectors.tsv` records deterministic AES-CBC known-answer inputs and outputs for
 this implementation. Regenerate it from this directory with
@@ -17,7 +17,7 @@ cipher operations. Recorded oracle version: OpenSSL 3.0.13 30 Jan 2024
 | NIST SP 800-38A, F.2 | SP 800-38A | 2001 | Existing NIST known-answer tests in `cipher_test.go`; AES-CBC behavior reference. |
 | OpenSSL CLI | 3.0.13 | 2024-01-30 | Independent AES-CBC cipher oracle; `./gen-vectors.sh` regenerates `vectors.tsv`. |
 | PostgreSQL pgcrypto documentation | Current online docs | accessed 2026-11-18 | Semantics reference: [Raw Encryption Functions](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-RAW-ENCRYPTION-FUNCTIONS). |
-| Vincent D41 decision | approval | 2026-11-18 8:43 PM MT | Vector set approved; default remains off. |
+| Maintainer D41 decision | approval | 2026-11-18 8:43 PM MT | Vector set approved; default remains off. |
 
 The TSV covers AES-128/192/256 with PKCS padding and `pad:none`, supported type
 spellings, PKCS plaintext lengths 0/1/15/16/17/32, aligned unpadded lengths
