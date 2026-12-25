@@ -5,7 +5,7 @@
 
 # Boundaries
 
-`cockroach-oss` is `pkg/cmd/cockroach-oss`, which imports `pkg/cli` and `pkg/ui/distoss` and nothing under `pkg/ccl` (`pkg/cmd/cockroach-oss/BUILD.bazel`). `pkg/build/info.go` sets `Distribution = "OSS"`. The other entry point, `pkg/cmd/cockroach/main.go`, blank-imports `pkg/ccl`, `pkg/ccl/cliccl`, and `pkg/ui/distccl`. That import is what runs the CCL `init` hooks. This project does not release that binary. The check is [build.md](build.md).
+`fgdb` is the primary full binary. Its shared launcher links the OSS UI and the FGDb registration point. The `cockroach` and `cockroach-oss` names are equivalent full-binary entry points, while `cockroach-short` omits the UI. `pkg/build/info.go` reports `Distribution = "FGDb"`; the license type remains `OSS`. The four binaries have import-graph checks for the CCL boundary. See [build.md](build.md).
 
 `base.CheckEnterpriseEnabled` (`pkg/base/license.go`) returns `OSS binaries do not include enterprise features` for every caller. The CCL build replaces the function. The `feature` argument is ignored on this binary, so the SQL text does not say which feature you asked for. Call sites wrap it with their own message when they want one.
 

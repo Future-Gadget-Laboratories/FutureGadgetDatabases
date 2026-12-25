@@ -388,8 +388,8 @@ from `bazel-bin`.
 
 After the link, the workflow:
 
-- runs `cockroach-oss version` and requires `Distribution: OSS`, build type
-  `release`, and Go `go1.21.12`
+- runs `cockroach-oss version` and checks for `Distribution: FGDb` or
+  `Distribution: OSS`, build type `release`, and Go `go1.21.12`
 - rejects the binary if `nm` or `strings` shows `pkg/ccl` or `pkg/ui/distccl`
 - runs `//pkg/cmd/cockroach-oss:cockroach-oss_disallowed_imports_test`
 

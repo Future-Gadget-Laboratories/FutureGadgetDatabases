@@ -57,12 +57,14 @@ ls crdb-checkout/pkg/ui/workspaces/db-console/ccl/src/js/node_modules/@cockroach
 ls crdb-checkout/pkg/ui/workspaces/cluster-ui/node_modules/@cockroachlabs
 ls crdb-checkout/pkg/ui/workspaces/db-console/node_modules/@cockroachlabs
 ls crdb-checkout/pkg/ui/workspaces/e2e-tests/node_modules/@cockroachlabs
-bazel build //pkg/cmd/cockroach:cockroach --verbose_failures --sandbox_debug --build_event_binary_file=/tmp/path
+bazel build //pkg/cmd/fgdb:fgdb --verbose_failures --sandbox_debug --build_event_binary_file=/tmp/path
 bazel info workspace --color=no
 mkdir crdb-checkout/bin
 bazel info bazel-bin --color=no
+rm crdb-checkout/bin/fgdb
+cp sandbox/pkg/cmd/fgdb/fgdb_/fgdb crdb-checkout/bin/fgdb
 rm crdb-checkout/cockroach
-cp sandbox/pkg/cmd/cockroach/cockroach_/cockroach crdb-checkout/cockroach
+cp sandbox/pkg/cmd/fgdb/fgdb_/fgdb crdb-checkout/cockroach
 
 exec
 dev build tests
@@ -71,3 +73,23 @@ bazel build //pkg:all_tests --config=test --build_event_binary_file=/tmp/path
 bazel info workspace --color=no
 mkdir crdb-checkout/bin
 bazel info bazel-bin --color=no --config=test
+
+exec
+dev build fgdb
+----
+bazel info workspace --color=no
+ls crdb-checkout/pkg/ui/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/eslint-plugin-crdb/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/db-console/src/js/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/db-console/ccl/src/js/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/cluster-ui/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/db-console/node_modules/@cockroachlabs
+ls crdb-checkout/pkg/ui/workspaces/e2e-tests/node_modules/@cockroachlabs
+bazel build //pkg/cmd/fgdb:fgdb --build_event_binary_file=/tmp/path
+bazel info workspace --color=no
+mkdir crdb-checkout/bin
+bazel info bazel-bin --color=no
+rm crdb-checkout/bin/fgdb
+cp sandbox/pkg/cmd/fgdb/fgdb_/fgdb crdb-checkout/bin/fgdb
+rm crdb-checkout/cockroach
+cp sandbox/pkg/cmd/fgdb/fgdb_/fgdb crdb-checkout/cockroach

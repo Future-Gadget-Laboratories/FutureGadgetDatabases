@@ -21,7 +21,7 @@ A change is in bounds when it:
 A change is out of bounds when it:
 
 - copies Cockroach Enterprise source, or source from a CSL tag (v23.2.16 and later)
-- turns the default `./dev build` / `//pkg/cmd/cockroach` binary into the artifact we tell people to ship
+- links `pkg/ccl` into any shipped binary
 - sets `COCKROACH_ENABLE_LICENSE_ENFORCER` as something this line requires
 - replaces the imported Cockroach Labs manuals under `docs/` with a wholesale rewrite
 
@@ -54,11 +54,11 @@ If you change `pkg/`, say what database behavior can change: correctness, durabi
 If you build a binary, use:
 
 ```bash
-./dev build oss
-./artifacts/cockroach-oss version
+./dev build
+./bin/fgdb version
 ```
 
-The `Distribution` line must say `OSS`. `./dev build` without `oss` links CCL code.
+The `Distribution` line must say `FGDb`. The `cockroach` and `cockroach-oss` targets remain CCL-free compatibility aliases.
 
 The release workflow in [docs/fgdb/RELEASING.md](docs/fgdb/RELEASING.md) is how maintainers publish. `v23.2.15-oss` and `v23.2.15-fgdb.1` are already published. The checksums are in [docs/fgdb/releases.md](docs/fgdb/releases.md). Leave `.github/workflows/fgdb-oss-release.yml` and `build/fgdb/` runner scripts alone unless the change is about that release path.
 

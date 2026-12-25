@@ -43,17 +43,17 @@ func makeDevCmd() *dev {
 
 	ret.cli = &cobra.Command{
 		Use:     "dev [command] (flags)",
-		Short:   "Dev is the general-purpose dev tool for working on cockroach/cockroachdb.",
+		Short:   "Dev is the general-purpose dev tool for working on FutureGadgetDatabases.",
 		Version: "v0.0",
-		Long: `Dev is the general-purpose dev tool for working on cockroachdb/cockroach. With dev you can:
+		Long: `Dev is the general-purpose dev tool for working on FutureGadgetDatabases. With dev you can:
 
-- build various binaries (cockroach, optgen, ...)
+- build various binaries (fgdb, cockroach aliases, optgen, ...)
 - run arbitrary tests (unit tests, logic tests, ...) under various configurations (stress, race, ...)
 - generate code (bazel files, docs, protos, ...)
 
 Typical usage:
     dev build
-        Build the full cockroach binary.
+        Build the full fgdb binary.
 
     dev build short
         Build the cockroach binary without UI.

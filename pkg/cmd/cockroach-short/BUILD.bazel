@@ -1,4 +1,5 @@
 load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
+load("//pkg/testutils:buildutil/buildutil.bzl", "disallowed_imports_test")
 
 go_library(
     name = "cockroach-short_lib",
@@ -6,8 +7,8 @@ go_library(
     importpath = "github.com/cockroachdb/cockroach/pkg/cmd/cockroach-short",
     visibility = ["//visibility:private"],
     deps = [
-        "//pkg/ccl",
         "//pkg/cli",
+        "//pkg/fgdb/all",
     ],
 )
 
@@ -15,4 +16,15 @@ go_binary(
     name = "cockroach-short",
     embed = [":cockroach-short_lib"],
     visibility = ["//visibility:public"],
+)
+
+disallowed_imports_test(
+    "cockroach-short_lib",
+    disallowed_list = [],
+    disallowed_prefixes = [
+        "pkg/ccl",
+        "pkg/ui/distccl",
+        "pkg/ui/workspaces/db-console/ccl",
+        "pkg/fgdbtest",
+    ],
 )
