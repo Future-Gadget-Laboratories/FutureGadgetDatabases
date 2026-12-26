@@ -18,6 +18,7 @@ test_suite(
         "//pkg/fgdbtest/faults:faults_test",
         "//pkg/fgdbtest/harness:harness_test",
         "//pkg/fgdbtest/invariants:invariants_test",
+        "//pkg/fgdbtest/invariants/bank:bank_test",
         "//pkg/fgdbtest/prodimport:prodimport_test",
         "//pkg/fgdbtest/record:record_test",
         "//pkg/fgdbtest/report:report_test",
