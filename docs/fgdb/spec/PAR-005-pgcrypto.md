@@ -46,6 +46,22 @@ Implement cipher hooks only in Apache-2.0 paths (`pkg/sql/sem/builtins/pgcrypto/
 
 **Reasons.** Preserves rollback and PAR-005 inputs GATE contract without removing builtins from the catalog.
 
+### Cipher failure SQLSTATE
+
+Captured 2026-12-09 from PostgreSQL 16.15 (`Debian 16.15-1.pgdg13+2`) with `psql` verbosity `verbose`. The checked-in rows are [`pg16-oracle.tsv`](../../../pkg/sql/sem/builtins/pgcrypto/conformance/pg16-oracle.tsv). `TestPG16CipherSQLStateOracle` requires FGDb to match every data row while `feature.pgcrypto_ciphers.enabled` is true. The messages below do not include key, plaintext, or ciphertext bytes. The type in the `22023` message is the type argument, echoed verbatim.
+
+| Condition | Functions | SQLSTATE | Message |
+| --- | --- | --- | --- |
+| Type outside the grammar, including `foo`, empty, and `aes/pad:zero` | `encrypt`, `decrypt`, `encrypt_iv`, `decrypt_iv` | `22023` | `Cannot use "<type>": No such cipher algorithm` |
+| `pad:none` input length is not a multiple of 16 | `encrypt` | `39000` | `encrypt error: Encryption failed` |
+| `pad:none` input length is not a multiple of 16 | `encrypt_iv` | `39000` | `encrypt_iv error: Encryption failed` |
+| Unaligned ciphertext, wrong key with PKCS padding, or bad PKCS#7 padding | `decrypt` | `39000` | `decrypt error: Decryption failed` |
+| Unaligned ciphertext, wrong key with PKCS padding, or bad PKCS#7 padding | `decrypt_iv` | `39000` | `decrypt_iv error: Decryption failed` |
+| Key length outside 1–32 bytes. Unchanged FGDb behavior. PostgreSQL 16.15 accepted length 0 and length 33 in the same capture. | all four | `22023` | `invalid AES key length N: key must be 1 to 32 bytes` |
+| `feature.pgcrypto_ciphers.enabled` is false | all four | `XXC01` | `<function> can only be used with a CCL distribution` |
+
+Public references for this table: [PostgreSQL 16 raw encryption functions](https://www.postgresql.org/docs/16/pgcrypto.html#PGCRYPTO-RAW-ENCRYPTION-FUNCTIONS), [PostgreSQL 16 error codes](https://www.postgresql.org/docs/16/errcodes-appendix.html), [contrib/pgcrypto/pgcrypto.c](https://git.postgresql.org/gitweb/?p=postgresql.git;a=blob;f=contrib/pgcrypto/pgcrypto.c) as a behavior reference only, and [CockroachDB v23.2 column-level encryption](https://www.cockroachlabs.com/docs/v23.2/column-level-encryption). Do not copy the C source into this tree.
+
 ## 2. Verified survey (this tree only)
 
 | Path | What it implies |
@@ -53,7 +69,7 @@ Implement cipher hooks only in Apache-2.0 paths (`pkg/sql/sem/builtins/pgcrypto/
 | `pkg/sql/sem/builtins/pgcrypto/pgcrypto.go` | **Hook point:** `Encrypt`, `EncryptIV`, `Decrypt`, `DecryptIV` vars default to `XXC01` CCL distribution errors. |
 | `pkg/sql/sem/builtins/pgcrypto_builtins.go` | SQL builtins delegate to `pgcrypto.*` hooks; `crypt`/`gen_salt` use `golang.org/x/crypto/bcrypt` via `go:linkname`; `digest`/`hmac` use `crypto/md5`, `sha*` stdlib. |
 | `pkg/sql/sem/builtins/pgcrypto_builtins.go` (`gen_random_bytes`, ~228+) | Already OSS; length limits `[1,1024]` and `crypto/rand`. |
-| `pkg/sql/logictest/testdata/logic_test/pgcrypto_builtins` | `digest`/`hmac`/`gen_salt`/`crypt` expectations; `ccl_functions` (~292+) is **flag-off documentation only** (`query error` `XXC01`), not success vectors. SQLSTATE `22023` in this file applies to digest/hmac/crypt paths, **not** cipher hooks (cipher errors come from oracle-recorded messages). |
+| `pkg/sql/logictest/testdata/logic_test/pgcrypto_builtins` | `digest`/`hmac`/`gen_salt`/`crypt` expectations; `ccl_functions` is flag-off `XXC01`. Cipher failures use the SQLSTATE and messages in [Cipher failure SQLSTATE](#cipher-failure-sqlstate). Digest and hmac `22023` rows are separate. |
 | `pkg/sql/sem/builtins/fixed_oids.go` | OIDs registered for pgcrypto builtins including encrypt and `gen_random_bytes`. |
 | `pkg/sql/create_extension.go` (~49) | `pgcrypto` extension name recognized. |
 | `pkg/BUILD.bazel` (ccl targets only as names) | Enterprise cipher implementation lives under `pkg/ccl/pgcryptoccl` — **out of scope to read**; OSS must reimplement from spec. |

@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/cockroachdb/cockroach/pkg/settings/cluster"
+	"github.com/cockroachdb/cockroach/pkg/sql/pgwire/pgcode"
+	"github.com/cockroachdb/cockroach/pkg/sql/pgwire/pgerror"
 	"github.com/cockroachdb/cockroach/pkg/sql/sem/eval"
 	"github.com/stretchr/testify/require"
 )
@@ -36,6 +38,7 @@ func mustHex(t *testing.T, s string) []byte {
 // TestCipherNISTVectors checks AES-CBC without padding against NIST SP 800-38A
 // F.2.1 (AES-128), F.2.3 (AES-192) and F.2.5 (AES-256).
 func TestCipherNISTVectors(t *testing.T) {
+	// Published NIST SP 800-38A F.2 test vectors; not secrets.
 	testCases := []struct {
 		name          string
 		keyHex        string
@@ -43,7 +46,7 @@ func TestCipherNISTVectors(t *testing.T) {
 	}{
 		{
 			name:   "AES-128",
-			keyHex: "2b7e151628aed2a6abf7158809cf4f3c",
+			keyHex: "2b7e151628aed2a6abf7158809cf4f3c", // gitleaks:allow
 			ciphertextHex: "7649abac8119b246cee98e9b12e9197d" +
 				"5086cb9b507219ee95db113a917678b2" +
 				"73bed6b8e3c1743b7116e69e22229516" +
@@ -51,7 +54,7 @@ func TestCipherNISTVectors(t *testing.T) {
 		},
 		{
 			name:   "AES-192",
-			keyHex: "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b",
+			keyHex: "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", // gitleaks:allow
 			ciphertextHex: "4f021db243bc633d7178183a9fa071e8" +
 				"b4d9ada9ad7dedf4e5e738763f69145a" +
 				"571b242012fb7ae07fa9baac3df102e0" +
@@ -59,7 +62,7 @@ func TestCipherNISTVectors(t *testing.T) {
 		},
 		{
 			name:   "AES-256",
-			keyHex: "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4",
+			keyHex: "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", // gitleaks:allow
 			ciphertextHex: "f58c4c04d6e5f1ba779eabfb5f7bfbd6" +
 				"9cfc4e967edb808d679f777bc6702c7d" +
 				"39f23369a9d9bacfa530e26304231461" +
@@ -107,10 +110,11 @@ func TestCipherZeroIVDefault(t *testing.T) {
 }
 
 func TestCipherRoundTrip(t *testing.T) {
+	// Made-up test keys, not secrets.
 	// Keys of 1 to 32 bytes are zero-padded up to 16, 24 or 32 bytes.
 	keys := []string{
 		"k",
-		"key",
+		"key", // gitleaks:allow
 		"0123456789abcdef",
 		"0123456789abcdef01234",
 		"0123456789abcdef01234567",
@@ -158,7 +162,7 @@ func TestCipherPKCS7Padding(t *testing.T) {
 	require.Len(t, padded, 16)
 	require.Equal(t, bytes.Repeat([]byte{13}, 13), padded[3:])
 
-	plain, err := pkcs7Unpad(padded)
+	plain, err := pkcs7Unpad(padded, fnDecrypt)
 	require.NoError(t, err)
 	require.Equal(t, []byte("abc"), plain)
 }
@@ -181,34 +185,44 @@ func TestCipherBadPadding(t *testing.T) {
 			ciphertext, err := encryptData(tc.block, key, nil, "aes/pad:none")
 			require.NoError(t, err)
 			_, err = decryptData(ciphertext, key, nil, "aes")
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "wrong key or corrupt data")
+			require.Equal(t, pgcode.ExternalRoutineInvocationException, pgerror.GetPGCode(err))
+			require.EqualError(t, err, fmt.Sprintf(decryptFailedFmt, fnDecrypt))
+			require.NotContains(t, err.Error(), string(key))
+			require.NotContains(t, err.Error(), hex.EncodeToString(ciphertext))
 		})
 	}
 
 	// An empty ciphertext cannot hold PKCS#7 padding.
 	_, err := decryptData(nil, key, nil, "aes")
-	require.Error(t, err)
+	require.EqualError(t, err, fmt.Sprintf(decryptFailedFmt, fnDecrypt))
 
 	// Ciphertext that is not block-aligned fails before decryption.
 	_, err = decryptData(make([]byte, 17), key, nil, "aes")
-	require.Error(t, err)
+	require.EqualError(t, err, fmt.Sprintf(decryptFailedFmt, fnDecrypt))
 }
 
 func TestCipherUnalignedNoPadding(t *testing.T) {
-	_, err := encryptData([]byte("abc"), []byte("key"), nil, "aes/pad:none")
-	require.Error(t, err)
-	_, err = decryptData(make([]byte, 15), []byte("key"), nil, "aes/pad:none")
-	require.Error(t, err)
+	data := []byte("abc")
+	key := []byte("key")
+	_, err := encryptData(data, key, nil, "aes/pad:none")
+	require.Equal(t, pgcode.ExternalRoutineInvocationException, pgerror.GetPGCode(err))
+	require.EqualError(t, err, fmt.Sprintf(encryptFailedFmt, fnEncrypt))
+	require.NotContains(t, err.Error(), string(data))
+	require.NotContains(t, err.Error(), string(key))
+	_, err = decryptData(make([]byte, 15), key, nil, "aes/pad:none")
+	require.Equal(t, pgcode.ExternalRoutineInvocationException, pgerror.GetPGCode(err))
+	require.EqualError(t, err, fmt.Sprintf(decryptFailedFmt, fnDecrypt))
 }
 
 func TestCipherBadKeyLength(t *testing.T) {
 	_, err := encryptData([]byte("abc"), nil, nil, "aes")
-	require.Error(t, err)
+	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
+	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 0))
 	_, err = encryptData([]byte("abc"), make([]byte, 33), nil, "aes")
-	require.Error(t, err)
+	require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err))
+	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 33))
 	_, err = decryptData(make([]byte, 16), make([]byte, 33), nil, "aes")
-	require.Error(t, err)
+	require.EqualError(t, err, fmt.Sprintf(invalidKeyLenFmt, 33))
 
 	// A 17-byte key is padded to 24 bytes, so it succeeds.
 	_, err = encryptData([]byte("abc"), make([]byte, 17), nil, "aes")
@@ -258,7 +272,8 @@ func TestParseCipherType(t *testing.T) {
 	}
 	for _, typ := range invalid {
 		_, err := parseCipherType(typ)
-		require.Error(t, err, typ)
+		require.Equal(t, pgcode.InvalidParameterValue, pgerror.GetPGCode(err), typ)
+		require.EqualError(t, err, fmt.Sprintf(noSuchCipherFmt, typ), typ)
 	}
 }
 
@@ -270,7 +285,9 @@ func TestCipherHooksGate(t *testing.T) {
 	evalCtx := eval.MakeTestingEvalContext(st)
 
 	// The hooks are disabled by default.
+	require.False(t, featurePgcryptoCiphersEnabled.Get(&st.SV))
 	_, err := Encrypt(ctx, &evalCtx, []byte("abc"), []byte("key"), "aes")
+	require.Equal(t, pgcode.CCLRequired, pgerror.GetPGCode(err))
 	require.EqualError(t, err, "encrypt can only be used with a CCL distribution")
 
 	featurePgcryptoCiphersEnabled.Override(ctx, &st.SV, true)
@@ -289,12 +306,16 @@ func TestCipherHooksGate(t *testing.T) {
 
 	// With the setting off, all four hooks return the CCL-required error.
 	featurePgcryptoCiphersEnabled.Override(ctx, &st.SV, false)
-	_, err = Encrypt(ctx, &evalCtx, []byte("abc"), []byte("key"), "aes")
+	_, err = Encrypt(ctx, &evalCtx, []byte("abc"), []byte("key"), "foo")
+	require.Equal(t, pgcode.CCLRequired, pgerror.GetPGCode(err))
 	require.EqualError(t, err, "encrypt can only be used with a CCL distribution")
 	_, err = EncryptIV(ctx, &evalCtx, []byte("abc"), []byte("key"), iv, "aes")
+	require.Equal(t, pgcode.CCLRequired, pgerror.GetPGCode(err))
 	require.EqualError(t, err, "encrypt_iv can only be used with a CCL distribution")
 	_, err = Decrypt(ctx, &evalCtx, []byte("0123456789abcdef"), []byte("key"), "aes")
+	require.Equal(t, pgcode.CCLRequired, pgerror.GetPGCode(err))
 	require.EqualError(t, err, "decrypt can only be used with a CCL distribution")
 	_, err = DecryptIV(ctx, &evalCtx, []byte("0123456789abcdef"), []byte("key"), iv, "aes")
+	require.Equal(t, pgcode.CCLRequired, pgerror.GetPGCode(err))
 	require.EqualError(t, err, "decrypt_iv can only be used with a CCL distribution")
 }

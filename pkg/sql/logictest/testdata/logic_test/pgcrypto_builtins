@@ -413,20 +413,36 @@ SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes') = encrypt('abc'::BYTES, 'key':
 true
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 cipher type "des" is not supported
+statement error pgcode 22023 Cannot use "des": No such cipher algorithm
 SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'des')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 cipher type "aes-ecb" is not supported
+statement error pgcode 22023 Cannot use "aes-ecb": No such cipher algorithm
 SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes-ecb')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 cipher type "aes/pad:x" is not supported
+statement error pgcode 22023 Cannot use "aes/pad:x": No such cipher algorithm
 SELECT decrypt('\x6bc1bee22e409f96e93d7e117393172a'::BYTES, 'key'::BYTES, 'aes/pad:x')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 data length 3 is not a multiple of the AES block size 16
+statement error pgcode 22023 Cannot use "": No such cipher algorithm
+SELECT encrypt('abc'::BYTES, 'key'::BYTES, '')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 22023 Cannot use "foo": No such cipher algorithm
+SELECT decrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'foo')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 22023 Cannot use "aes/pad:zero": No such cipher algorithm
+SELECT encrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes/pad:zero')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 encrypt error: Encryption failed
 SELECT encrypt('abc'::BYTES, 'key'::BYTES, 'aes/pad:none')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 encrypt_iv error: Encryption failed
+SELECT encrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes/pad:none')
 
 skipif config 3node-tenant-default-configs
 statement error pgcode 22023 invalid AES key length 33: key must be 1 to 32 bytes
@@ -437,8 +453,20 @@ statement error pgcode 22023 invalid AES key length 0: key must be 1 to 32 bytes
 SELECT encrypt('abc'::BYTES, ''::BYTES, 'aes')
 
 skipif config 3node-tenant-default-configs
-statement error pgcode 22023 wrong key or corrupt data
+statement error pgcode 39000 decrypt error: Decryption failed
 SELECT decrypt(encrypt('\x00000000000000000000000000000000'::BYTES, 'key'::BYTES, 'aes/pad:none'), 'key'::BYTES, 'aes')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 decrypt error: Decryption failed
+SELECT decrypt('abc'::BYTES, 'key'::BYTES, 'aes')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 decrypt_iv error: Decryption failed
+SELECT decrypt_iv('abc'::BYTES, 'key'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes/pad:none')
+
+skipif config 3node-tenant-default-configs
+statement error pgcode 39000 decrypt_iv error: Decryption failed
+SELECT decrypt_iv(encrypt_iv('hello world'::BYTES, 'key1'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes'), 'key2'::BYTES, '\x00000000000000000000000000000000'::BYTES, 'aes')
 
 skipif config 3node-tenant-default-configs
 statement ok
