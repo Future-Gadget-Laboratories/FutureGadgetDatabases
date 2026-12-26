@@ -56,3 +56,106 @@ query B
 SHOW CLUSTER SETTING fgdb.role_audit_log.enabled
 ----
 false
+
+# Upstream names are non-preferred aliases of the fgdb settings (one value).
+# The maintainer approved that on 2026-12-02. SHOW ALL lists only the fgdb name.
+
+query B
+SELECT "fgdb.sql.log.user_audit" = '' FROM [SHOW CLUSTER SETTING sql.log.user_audit]
+----
+true
+
+query B
+SHOW CLUSTER SETTING sql.log.user_audit.reduced_config.enabled
+----
+false
+
+statement error unknown statement filter: "SELECT"
+SET CLUSTER SETTING sql.log.user_audit = 'test_role SELECT'
+
+statement error pgcode 53400 exceeds the limit of 65536 bytes
+SET CLUSTER SETTING sql.log.user_audit = repeat('a', 65537)
+
+statement error pgcode 53400 exceeds the limit of 1000 non-empty rows
+SET CLUSTER SETTING sql.log.user_audit = repeat(e'role ALL\n', 1001)
+
+statement notice NOTICE: "sql\.log\.user_audit" is now an alias for "fgdb\.sql\.log\.user_audit", the preferred setting name
+SET CLUSTER SETTING sql.log.user_audit = 'test_role ALL'
+
+query T
+SHOW CLUSTER SETTING fgdb.sql.log.user_audit
+----
+test_role ALL
+
+query T
+SHOW CLUSTER SETTING sql.log.user_audit
+----
+test_role ALL
+
+query T noticetrace
+SHOW CLUSTER SETTING sql.log.user_audit
+----
+NOTICE: "sql.log.user_audit" is now an alias for "fgdb.sql.log.user_audit", the preferred setting name
+
+query B
+SELECT alias."fgdb.sql.log.user_audit" = canonical."fgdb.sql.log.user_audit"
+  FROM [SHOW CLUSTER SETTING sql.log.user_audit] AS alias,
+       [SHOW CLUSTER SETTING fgdb.sql.log.user_audit] AS canonical
+----
+true
+
+query I
+SELECT count(*) FROM [SHOW CLUSTER SETTINGS]
+ WHERE variable IN ('sql.log.user_audit', 'sql.log.user_audit.reduced_config.enabled')
+----
+0
+
+statement notice NOTICE: "sql\.log\.user_audit\.reduced_config\.enabled" is now an alias for "fgdb\.sql\.log\.user_audit\.reduced_config\.enabled", the preferred setting name
+SET CLUSTER SETTING sql.log.user_audit.reduced_config.enabled = true
+
+query B
+SHOW CLUSTER SETTING fgdb.sql.log.user_audit.reduced_config.enabled
+----
+true
+
+query B
+SHOW CLUSTER SETTING sql.log.user_audit.reduced_config.enabled
+----
+true
+
+query B
+SELECT alias."fgdb.sql.log.user_audit.reduced_config.enabled" = canonical."fgdb.sql.log.user_audit.reduced_config.enabled"
+  FROM [SHOW CLUSTER SETTING sql.log.user_audit.reduced_config.enabled] AS alias,
+       [SHOW CLUSTER SETTING fgdb.sql.log.user_audit.reduced_config.enabled] AS canonical
+----
+true
+
+user testuser
+
+query I
+SELECT 210
+----
+210
+
+user root
+
+statement notice NOTICE: "sql\.log\.user_audit" is now an alias for "fgdb\.sql\.log\.user_audit", the preferred setting name
+RESET CLUSTER SETTING sql.log.user_audit
+
+statement notice NOTICE: "sql\.log\.user_audit\.reduced_config\.enabled" is now an alias for "fgdb\.sql\.log\.user_audit\.reduced_config\.enabled", the preferred setting name
+RESET CLUSTER SETTING sql.log.user_audit.reduced_config.enabled
+
+query B
+SELECT "fgdb.sql.log.user_audit" = '' FROM [SHOW CLUSTER SETTING fgdb.sql.log.user_audit]
+----
+true
+
+query B
+SHOW CLUSTER SETTING fgdb.sql.log.user_audit.reduced_config.enabled
+----
+false
+
+query B
+SHOW CLUSTER SETTING fgdb.role_audit_log.enabled
+----
+false

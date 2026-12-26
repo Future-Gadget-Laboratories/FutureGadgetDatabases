@@ -20,11 +20,16 @@ import (
 )
 
 const (
-	testRole         = "test_role"
-	testUser         = "audit_user"
-	allRole          = "all"
-	auditAllConfig   = "ALL ALL"
-	emptyAuditConfig = ""
+	testRole            = "test_role"
+	testUser            = "audit_user"
+	allRole             = "all"
+	auditAllConfig      = "ALL ALL"
+	emptyAuditConfig    = ""
+	includedAuditConfig = "test_role ALL\nALL NONE"
+
+	invalidFilterConfig = "test_role SELECT"
+	encodedFalse        = "false"
+	encodedTrue         = "true"
 )
 
 const (
@@ -38,9 +43,9 @@ func TestSettingNamesAndDefaults(t *testing.T) {
 		name  settings.SettingName
 		value string
 	}{
-		{"fgdb.role_audit_log.enabled", "false"},
+		{"fgdb.role_audit_log.enabled", encodedFalse},
 		{"fgdb.sql.log.user_audit", emptyAuditConfig},
-		{"fgdb.sql.log.user_audit.reduced_config.enabled", "false"},
+		{"fgdb.sql.log.user_audit.reduced_config.enabled", encodedFalse},
 	} {
 		t.Run(string(tc.name), func(t *testing.T) {
 			setting, ok, _ := settings.LookupForLocalAccess(tc.name, true)
@@ -66,7 +71,7 @@ func TestValidation(t *testing.T) {
 		valid        bool
 	}{
 		{"empty", emptyAuditConfig, true},
-		{"ordered rows", "test_role ALL\nALL NONE", true},
+		{"ordered rows", includedAuditConfig, true},
 		{"missing filter", testRole, false},
 		{"invalid filter", "test_role SELECT", false},
 		{"extra field", "test_role ALL extra", false},
@@ -167,7 +172,7 @@ func TestHookSemantics(t *testing.T) {
 func TestConfigureAndOnChange(t *testing.T) {
 	ctx := context.Background()
 	st := cluster.MakeTestingClusterSettings()
-	userAudit.Override(ctx, &st.SV, "test_role ALL\nALL NONE")
+	userAudit.Override(ctx, &st.SV, includedAuditConfig)
 	acl := &auditlogging.AuditConfigLock{Config: auditlogging.EmptyAuditConfig()}
 	auditlogging.ConfigureRoleBasedAuditClusterSettings(ctx, acl, st, &st.SV)
 	role := username.MakeSQLUsernameFromPreNormalizedString(testRole)
@@ -241,6 +246,151 @@ func TestMatchingRules(t *testing.T) {
 			auditlogging.ConfigureRoleBasedAuditClusterSettings(context.Background(), acl, st, &st.SV)
 			assertMatch(t, acl, map[username.SQLUsername]bool{role: false}, user, tc.role, tc.include)
 		})
+	}
+}
+
+func TestUpstreamNamesShareOneValue(t *testing.T) {
+	ctx := context.Background()
+	st := cluster.MakeTestingClusterSettings()
+	assertAliasOf(t, st, userAuditSettingName, userAuditAliasName, emptyAuditConfig)
+	assertAliasOf(t, st, reducedConfigSettingName, reducedConfigAliasName, encodedFalse)
+
+	gate, ok, status := settings.LookupForLocalAccess("fgdb.role_audit_log.enabled", true)
+	if !ok || status != settings.NameActive {
+		t.Fatalf("gate lookup ok=%t status=%v", ok, status)
+	}
+	if gate.EncodedDefault() != encodedFalse || gate.Encoded(&st.SV) != encodedFalse {
+		t.Fatalf("gate default=%q current=%q, want false", gate.EncodedDefault(), gate.Encoded(&st.SV))
+	}
+
+	if err := settings.NewUpdater(&st.SV).Set(ctx, userAudit.InternalKey(), settings.EncodedValue{
+		Value: auditAllConfig, Type: "s",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	assertEncodedSetting(t, st, userAuditSettingName, auditAllConfig)
+	assertEncodedSetting(t, st, userAuditAliasName, auditAllConfig)
+
+	if err := settings.NewUpdater(&st.SV).Set(ctx, reducedConfig.InternalKey(), settings.EncodedValue{
+		Value: encodedTrue, Type: "b",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	assertEncodedSetting(t, st, reducedConfigSettingName, encodedTrue)
+	assertEncodedSetting(t, st, reducedConfigAliasName, encodedTrue)
+}
+
+func TestUpstreamNameValidationParity(t *testing.T) {
+	st := cluster.MakeTestingClusterSettings()
+	alias := lookupStringSetting(t, userAuditAliasName)
+	if alias != userAudit {
+		t.Fatal("sql.log.user_audit does not resolve to the fgdb user audit setting")
+	}
+	roleRow := testRole + " ALL"
+	atByteLimit := roleRow + strings.Repeat(" ", userAuditByteLimit-len(roleRow))
+	for _, tc := range []struct {
+		name, config, wantCode string
+	}{
+		{"valid", includedAuditConfig, ""},
+		{"parse error", invalidFilterConfig, pgcode.ConfigFile.String()},
+		{"over byte limit", atByteLimit + " ", pgcode.ConfigurationLimitExceeded.String()},
+		{"over row limit", makeUserAuditRows(userAuditRowLimit + 1), pgcode.ConfigurationLimitExceeded.String()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := alias.Validate(&st.SV, tc.config)
+			want := userAudit.Validate(&st.SV, tc.config)
+			assertSameAuditValidation(t, got, want, tc.wantCode)
+		})
+	}
+
+	ctx := context.Background()
+	key, found, status := settings.NameToKey(userAuditAliasName)
+	if !found || status != settings.NameRetired || key != userAudit.InternalKey() {
+		t.Fatalf("NameToKey key=%s found=%t status=%v", key, found, status)
+	}
+	err := settings.NewUpdater(&st.SV).Set(ctx, key, settings.EncodedValue{
+		Value: invalidFilterConfig, Type: "s",
+	})
+	direct := userAudit.Validate(&st.SV, invalidFilterConfig)
+	assertSameAuditValidation(t, err, direct, pgcode.ConfigFile.String())
+}
+
+func assertAliasOf(
+	t *testing.T, st *cluster.Settings, canonical, alias, want string,
+) {
+	t.Helper()
+	primary, primaryStatus := lookupSetting(t, canonical)
+	other, otherStatus := lookupSetting(t, alias)
+	if primaryStatus != settings.NameActive || otherStatus != settings.NameRetired {
+		t.Fatalf("status canonical=%v alias=%v", primaryStatus, otherStatus)
+	}
+	if primary.InternalKey() != other.InternalKey() || other.Name() != primary.Name() {
+		t.Fatalf("key %s/%s name %s/%s", primary.InternalKey(), other.InternalKey(), primary.Name(), other.Name())
+	}
+	if string(primary.Name()) != canonical {
+		t.Fatalf("preferred name=%s, want %s", primary.Name(), canonical)
+	}
+	if primary.Class() != settings.ApplicationLevel || other.Class() != settings.ApplicationLevel {
+		t.Fatalf("class canonical=%v alias=%v", primary.Class(), other.Class())
+	}
+	if primary.Visibility() != settings.Public || other.Visibility() != settings.Public {
+		t.Fatalf("visibility canonical=%v alias=%v", primary.Visibility(), other.Visibility())
+	}
+	assertEncodedSetting(t, st, canonical, want)
+	assertEncodedSetting(t, st, alias, want)
+	if primary.EncodedDefault() != want || other.EncodedDefault() != want {
+		t.Fatalf("default canonical=%q alias=%q, want %q", primary.EncodedDefault(), other.EncodedDefault(), want)
+	}
+}
+
+func lookupSetting(t *testing.T, name string) (settings.NonMaskedSetting, settings.NameStatus) {
+	t.Helper()
+	setting, ok, status := settings.LookupForLocalAccess(settings.SettingName(name), true)
+	if !ok {
+		t.Fatalf("setting %s is not registered", name)
+	}
+	return setting, status
+}
+
+func lookupStringSetting(t *testing.T, name string) *settings.StringSetting {
+	t.Helper()
+	setting, _ := lookupSetting(t, name)
+	stringSetting, ok := setting.(*settings.StringSetting)
+	if !ok {
+		t.Fatalf("setting %s has type %T", name, setting)
+	}
+	return stringSetting
+}
+
+func assertEncodedSetting(t *testing.T, st *cluster.Settings, name, want string) {
+	t.Helper()
+	setting, _ := lookupSetting(t, name)
+	if got := setting.Encoded(&st.SV); got != want {
+		t.Fatalf("%s=%q, want %q", name, got, want)
+	}
+}
+
+func assertSameAuditValidation(t *testing.T, got, want error, wantCode string) {
+	t.Helper()
+	if (got == nil) != (want == nil) {
+		t.Fatalf("alias err=%v, canonical err=%v", got, want)
+	}
+	if got == nil {
+		if wantCode != "" {
+			t.Fatalf("accepted configuration, want SQLSTATE %s", wantCode)
+		}
+		return
+	}
+	if got.Error() != want.Error() {
+		t.Fatalf("alias error %q, canonical %q", got.Error(), want.Error())
+	}
+	gotCode := pgerror.GetPGCode(got).String()
+	wantErrCode := pgerror.GetPGCode(want).String()
+	if gotCode != wantErrCode {
+		t.Fatalf("SQLSTATE alias=%s canonical=%s", gotCode, wantErrCode)
+	}
+	if wantCode != "" && gotCode != wantCode {
+		t.Fatalf("SQLSTATE=%s, want %s", gotCode, wantCode)
 	}
 }
 
