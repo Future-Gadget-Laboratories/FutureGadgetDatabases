@@ -32,10 +32,10 @@
 
 .cluster-overview
   .cluster-summary
-    background-color white
+    background-color var(--fgdb-color-white)
     padding 24px
     margin-top 0
-    border 1px solid $table-border-color
+    border 1px solid var(--fgdb-color-table-border)
     font-family $font-family--base
 
     display grid
@@ -59,7 +59,7 @@
 
     .capacity-usage
       &.cluster-summary__title
-        color $colors--neutral-7
+        color var(--fgdb-color-neutral-7)
         grid-area cap-t
 
       &.cluster-summary__chart
@@ -91,7 +91,7 @@
 
     .node-liveness
       &.cluster-summary__title
-        color $colors--neutral-7
+        color var(--fgdb-color-neutral-7)
         grid-area live-t
 
       &.cluster-summary__metric.live-nodes
@@ -120,7 +120,7 @@
 
     .replication-status
       &.cluster-summary__title
-        color $colors--neutral-7
+        color var(--fgdb-color-neutral-7)
         grid-area rep-t
 
       &.cluster-summary__metric.total-ranges
@@ -157,7 +157,7 @@
     &__metric
       font-size 30px
       font-weight bold
-      color $colors--secondary-text
+      color var(--fgdb-color-secondary-text)
       white-space nowrap
       padding-right 12px
 
@@ -175,16 +175,16 @@
         font-size 36px
 
       &.warning
-        color $warning-color
+        color var(--fgdb-color-warning)
 
       &.alert
-        color $alert-color
+        color var(--fgdb-color-alert)
 
       &.disabled
-        color $colors--neutral-5
+        color var(--fgdb-color-neutral-5)
 
       &.storage-used, &.storage-usable
-        color $colors--neutral-7
+        color var(--fgdb-color-neutral-7)
         @media screen and (min-width: 960px) and (max-width: 1400px)
           font-size 14px
           line-height 16px
@@ -202,7 +202,7 @@
       font-weight 500
       line-height 18px
       text-transform uppercase
-      color $colors--neutral-5
+      color var(--fgdb-color-neutral-5)
       letter-spacing 2px
 
       @media screen and (max-width: 960px)
@@ -255,7 +255,7 @@
         fill #cfd2dc
 
       &.bar
-        fill $link-color
+        fill var(--fgdb-color-link)
 
 
 .cluster-overview--fixed

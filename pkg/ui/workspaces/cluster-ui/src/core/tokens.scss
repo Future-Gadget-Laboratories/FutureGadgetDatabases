@@ -1,0 +1,117 @@
+/* Copyright 2026 Future Gadget Laboratories.
+ *
+ * Licensed under the Apache License, Version 2.0. See licenses/APL.txt.
+ */
+
+:root {
+  --fgdb-color-neutral-0: #ffffff;
+  --fgdb-color-neutral-1: #f5f7fa;
+  --fgdb-color-neutral-2: #e7ecf3;
+  --fgdb-color-neutral-3: #d6dbe7;
+  --fgdb-color-neutral-4: #c0c6d9;
+  --fgdb-color-neutral-5: #7e89a9;
+  --fgdb-color-neutral-6: #475872;
+  --fgdb-color-neutral-7: #394455;
+  --fgdb-color-neutral-8: #242a35;
+  --fgdb-color-neutral-9: #060c12;
+  --fgdb-color-neutral-10: #0c1628;
+  --fgdb-color-neutral-11: #c4c4c4;
+  --fgdb-color-primary-blue-1: #e0eefb;
+  --fgdb-color-primary-blue-2: #74bdfd;
+  --fgdb-color-primary-blue-3: #0055ff;
+  --fgdb-color-primary-blue-4: #005fb3;
+  --fgdb-color-primary-blue-5: #00294d;
+  --fgdb-color-primary-blue-6: #89b0ff;
+  --fgdb-color-primary-blue-7: #b6ceff;
+  --fgdb-color-primary-blue-8: #deebff;
+  --fgdb-color-primary-blue-alert: #e1ecff;
+  --fgdb-color-primary-green-0: #daf8d4;
+  --fgdb-color-primary-green-1: #b4f1aa;
+  --fgdb-color-primary-green-2: #76de49;
+  --fgdb-color-primary-green-3: #37a806;
+  --fgdb-color-primary-green-4: #237300;
+  --fgdb-color-primary-green-5: #123d00;
+  --fgdb-color-primary-purple-2: #cbbcfc;
+  --fgdb-color-primary-purple-3: #6933ff;
+  --fgdb-color-info-4: #0037a5;
+  --fgdb-color-functional-purple-1: #cec0f2;
+  --fgdb-color-functional-purple-2: #8c6be1;
+  --fgdb-color-functional-purple-3: #8c6be1;
+  --fgdb-color-functional-purple-4: #8c6be1;
+  --fgdb-color-functional-purple-5: #190033;
+  --fgdb-color-functional-purple-6: #542abd;
+  --fgdb-color-functional-red-1: #ffe5e8;
+  --fgdb-color-functional-red-2: #ff808c;
+  --fgdb-color-functional-red-3: #ff3b4e;
+  --fgdb-color-functional-red-4: #c32534;
+  --fgdb-color-functional-red-5: #99000f;
+  --fgdb-color-functional-yellow-1: #fff4c8;
+  --fgdb-color-functional-yellow-2: #ffe066;
+  --fgdb-color-functional-yellow-3: #ffcd02;
+  --fgdb-color-functional-yellow-4: #cca300;
+  --fgdb-color-functional-yellow-5: #655b04;
+  --fgdb-color-functional-orange-1: #fef1da;
+  --fgdb-color-functional-orange-2: #ffd099;
+  --fgdb-color-functional-orange-3: #ffa53b;
+  --fgdb-color-functional-orange-4: #b26000;
+  --fgdb-color-functional-orange-5: #764205;
+  --fgdb-color-title: var(--fgdb-color-neutral-8);
+  --fgdb-color-primary-text: var(--fgdb-color-neutral-7);
+  --fgdb-color-secondary-text: var(--fgdb-color-neutral-6);
+  --fgdb-color-secondary-text-color: var(--fgdb-color-neutral-5);
+  --fgdb-color-success: var(--fgdb-color-primary-green-3);
+  --fgdb-color-disabled: var(--fgdb-color-neutral-5);
+  --fgdb-color-link: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-white: var(--fgdb-color-neutral-0);
+  --fgdb-color-background: var(--fgdb-color-neutral-1);
+  --fgdb-color-warning: var(--fgdb-color-functional-orange-3);
+  --fgdb-color-alert: var(--fgdb-color-functional-red-3);
+  --fgdb-color-headings: var(--fgdb-color-primary-blue-5);
+  --fgdb-color-healthy: var(--fgdb-color-primary-green-3);
+  --fgdb-color-adminui-grey-1: var(--fgdb-color-neutral-8);
+  --fgdb-color-adminui-grey-2: var(--fgdb-color-neutral-6);
+  --fgdb-color-adminui-blue-1-base: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-body: var(--fgdb-color-neutral-6);
+  --fgdb-color-text: var(--fgdb-color-neutral-7);
+  --fgdb-color-tooltip: var(--fgdb-color-neutral-5);
+  --fgdb-color-table-border: var(--fgdb-color-neutral-2);
+  --fgdb-color-button-border: var(--fgdb-color-neutral-4);
+  --fgdb-color-main-blue: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-grey: var(--fgdb-color-neutral-5);
+  --fgdb-color-grey-light: var(--fgdb-color-neutral-4);
+  --fgdb-color-adminui-white: var(--fgdb-color-white);
+  --fgdb-color-notification-alert-fill: var(--fgdb-color-functional-red-1);
+  --fgdb-color-notification-alert-border: var(--fgdb-color-functional-red-2);
+  --fgdb-color-notification-info-fill: var(--fgdb-color-primary-blue-1);
+  --fgdb-color-notification-info-border: var(--fgdb-color-primary-blue-2);
+  --fgdb-color-notification-warning-fill: var(--fgdb-color-functional-orange-1);
+  --fgdb-color-notification-warning-border: var(--fgdb-color-functional-orange-2);
+  --fgdb-color-info-box-fill: var(--fgdb-color-primary-blue-1);
+  --fgdb-color-info-box-border: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-info-box-heading: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-syntax-string: var(--fgdb-color-functional-orange-4);
+  --fgdb-color-syntax-keyword: var(--fgdb-color-primary-blue-2);
+  --fgdb-color-popover: var(--fgdb-color-neutral-7);
+  --fgdb-color-popover-shadow: var(--fgdb-color-neutral-5);
+  --fgdb-color-popover-border: var(--fgdb-color-neutral-2);
+  --fgdb-color-checkbox-border: var(--fgdb-color-neutral-5);
+  --fgdb-color-checkbox-border-hover: var(--fgdb-color-neutral-4);
+  --fgdb-color-lightgreen: var(--fgdb-color-primary-green-1);
+  --fgdb-color-lightblue: var(--fgdb-color-primary-blue-1);
+  --fgdb-color-yellow: var(--fgdb-color-functional-orange-1);
+  --fgdb-color-placeholder: var(--fgdb-color-neutral-6);
+  --fgdb-color-blue: var(--fgdb-color-primary-blue-3);
+  --fgdb-color-light-blue: var(--fgdb-color-primary-blue-2);
+  --fgdb-color-green: var(--fgdb-color-primary-green-3);
+  --fgdb-color-grey2: var(--fgdb-color-neutral-3);
+  --fgdb-color-chip-green: var(--fgdb-color-primary-green-1);
+  --fgdb-color-chip-lightgreen: var(--fgdb-color-primary-green-0);
+  --fgdb-color-chip-grey: var(--fgdb-color-neutral-1);
+  --fgdb-color-chip-blue: #74bdfd80;
+  --fgdb-color-chip-lightblue: var(--fgdb-color-primary-blue-1);
+  --fgdb-color-chip-yellow: var(--fgdb-color-functional-orange-1);
+}
+
+[data-theme="dark"] {
+  /* Dark overrides come in P3 PR-C. */
+}

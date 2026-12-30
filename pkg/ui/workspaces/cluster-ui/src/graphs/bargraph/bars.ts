@@ -12,6 +12,7 @@ import { merge } from "lodash";
 import uPlot, { Options, Band, AlignedData } from "uplot";
 import { AxisUnits, AxisDomain } from "../utils/domain";
 import { barTooltipPlugin } from "./plugins";
+import { observeElementSize } from "../../util/elementSize";
 
 const seriesPalette = [
   "#003EBD",
@@ -137,6 +138,33 @@ export const getStackedBarOpts = (
   return options;
 };
 
+// responsiveWidthPlugin keeps the chart as wide as its container. It observes
+// the container from the chart's ready hook until the chart is destroyed. The
+// height stays fixed at `height`.
+function responsiveWidthPlugin(height: number) {
+  let stopObserving: (() => void) | undefined;
+  return {
+    hooks: {
+      ready: [
+        (u: uPlot) => {
+          const container = u.root.parentElement;
+          if (container === null) {
+            return;
+          }
+          stopObserving = observeElementSize(container, ({ width }) =>
+            u.setSize({ width, height }),
+          );
+        },
+      ],
+      destroy: [
+        () => {
+          stopObserving?.();
+        },
+      ],
+    },
+  };
+}
+
 export const getBarChartOpts = (
   userOptions: Partial<Options>,
   xAxisDomain: AxisDomain,
@@ -149,8 +177,8 @@ export const getBarChartOpts = (
   const defaultBars = getBarsBuilder(0.9, 80);
 
   const opts: Options = {
-    // Default width and height.
-    width: 947,
+    // Replaced by responsiveWidthPlugin once the container is measured.
+    width: 0,
     height: 300,
     ms: 1, // Interpret timestamps in milliseconds.
     legend: {
@@ -198,6 +226,8 @@ export const getBarChartOpts = (
   };
 
   const combinedOpts = merge(opts, providedOpts);
+  // Added after the merge so the plugin keeps the height the chart uses.
+  combinedOpts.plugins.push(responsiveWidthPlugin(combinedOpts.height));
 
   // Set y-axis label with units.
   combinedOpts.axes[1].label += ` ${yAxisDomain.label}`;
