@@ -58,6 +58,26 @@ function spacerHeight(
   return cell ? cell.style.height : null;
 }
 
+// Minimal ResizeObserver stand-in. Tests call the captured callback to play the
+// role of the browser noticing a size change.
+class MockResizeObserver {
+  static instances: MockResizeObserver[] = [];
+  observed: Element[] = [];
+  disconnected = false;
+  constructor(readonly callback: () => void) {
+    MockResizeObserver.instances.push(this);
+  }
+  observe(element: Element): void {
+    this.observed.push(element);
+  }
+  unobserve(): void {
+    // No-op: these tests never need to stop observing a single element.
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+}
+
 describe("SortedTable variable-height virtualization", () => {
   // With 20px estimates, a 100px viewport and overscan 2, the first window
   // renders rows 0-6 and the after spacer covers rows 7-99 (1860px).
@@ -71,6 +91,8 @@ describe("SortedTable variable-height virtualization", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+    MockResizeObserver.instances = [];
   });
 
   it("is off by default and leaves the fixed-height DOM unchanged", () => {
@@ -113,7 +135,7 @@ describe("SortedTable variable-height virtualization", () => {
     wrapper.unmount();
   });
 
-  it.each([0, -5, NaN])(
+  it.each([0, -5, NaN, Infinity])(
     "ignores the non-positive measurement %p and keeps the estimate",
     measured => {
       mockRowHeights(() => measured);
@@ -224,5 +246,168 @@ describe("SortedTable variable-height virtualization", () => {
     expect(renderedIndices(expandable)).toEqual([]);
     expect(spacerHeight(expandable, "after")).toBeNull();
     expandable.unmount();
+  });
+
+  it("keeps the window on the row containing a mid-row scroll position", () => {
+    // Rows 0-6 measure 40px and the rest keep the 20px estimate. Scrolling to
+    // 250px lands inside row 6 (240-280px), not on a row boundary.
+    mockRowHeights(index => (index < 7 ? 40 : 20));
+    const wrapper = table(data(100), options);
+    scroll(wrapper, 250);
+    // Overscan 2 starts the window at row 4. Row 11 (360px) is the first row
+    // starting at or past the 350px bottom, so the window ends at row 12.
+    expect(renderedIndices(wrapper)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(spacerHeight(wrapper, "before")).toBe("160px");
+    expect(spacerHeight(wrapper, "after")).toBe("1740px");
+    wrapper.unmount();
+  });
+
+  it("renders no rows or spacers for empty data", () => {
+    const wrapper = table([], options);
+    expect(wrapper.find("tbody tr")).toHaveLength(0);
+    expect(renderedIndices(wrapper)).toEqual([]);
+    expect(spacerHeight(wrapper, "before")).toBeNull();
+    expect(spacerHeight(wrapper, "after")).toBeNull();
+    wrapper.unmount();
+  });
+
+  it("renders every row without an after spacer when data is shorter than the viewport", () => {
+    const wrapper = table(data(3), options);
+    // Three 20px rows fill 60px of the 100px viewport.
+    expect(renderedIndices(wrapper)).toEqual([0, 1, 2]);
+    expect(spacerHeight(wrapper, "before")).toBeNull();
+    expect(spacerHeight(wrapper, "after")).toBeNull();
+    wrapper.unmount();
+  });
+
+  it("keeps measured heights across a recreated array with the same rows", () => {
+    mockRowHeights(() => 40);
+    const wrapper = table(data(100), options);
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // The same values in a new array must not reset the cache. Without the
+    // cache, the 0px measurement below would restore the 1860px estimate.
+    mockRowHeights(() => 0);
+    wrapper.setProps({ data: data(100) });
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+    wrapper.unmount();
+  });
+
+  it("drops measured heights when a different dataset has the same length", () => {
+    mockRowHeights(() => 40);
+    const wrapper = table(data(100), options);
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // Same length and sort, but the sampled rows differ, so the old heights
+    // must not be used. Measurements are 0 so the estimates are visible.
+    mockRowHeights(() => 0);
+    wrapper.setProps({ data: data(100).map(n => n + 1000) });
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1860px");
+    wrapper.unmount();
+  });
+
+  it("does not reuse a cache left from an earlier key when the key returns", () => {
+    mockRowHeights(() => 40);
+    const wrapper = table(data(100), options);
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // Switching to another dataset with no measurable rows clears the cache.
+    mockRowHeights(() => 0);
+    const other = data(100).map(n => n + 1000);
+    wrapper.setProps({ data: other });
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1860px");
+
+    // Returning to the original data must not restore the old heights.
+    wrapper.setProps({ data: data(100) });
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1860px");
+    wrapper.unmount();
+  });
+
+  it("attaches no resize listener when variable-height mode is off", () => {
+    const addSpy = jest.spyOn(window, "addEventListener");
+    const fixed = table(data(100), {
+      ...options,
+      virtualizedVariableHeight: false,
+    });
+    expect(addSpy.mock.calls.map(call => call[0])).not.toContain("resize");
+    fixed.unmount();
+  });
+
+  it("re-measures on a width change through the window resize fallback", () => {
+    // jsdom has no ResizeObserver, so the window resize listener is used.
+    expect(typeof ResizeObserver).toBe("undefined");
+    const addSpy = jest.spyOn(window, "addEventListener");
+    const removeSpy = jest.spyOn(window, "removeEventListener");
+    let width = 300;
+    jest
+      .spyOn(Element.prototype, "clientWidth", "get")
+      .mockImplementation(() => width);
+
+    mockRowHeights(() => 40);
+    const wrapper = table(data(100), options);
+    expect(addSpy).toHaveBeenCalledWith("resize", expect.any(Function));
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // A height-only change with the same width is ignored, so the cache stays.
+    mockRowHeights(() => 20);
+    window.dispatchEvent(new Event("resize"));
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // A width change re-measures the rendered rows, which are now 20px.
+    width = 500;
+    window.dispatchEvent(new Event("resize"));
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1860px");
+
+    wrapper.unmount();
+    expect(removeSpy).toHaveBeenCalledWith("resize", expect.any(Function));
+  });
+
+  it("uses a ResizeObserver on the viewport when one is available", () => {
+    (window as { ResizeObserver?: unknown }).ResizeObserver =
+      MockResizeObserver;
+    const addSpy = jest.spyOn(window, "addEventListener");
+    let width = 300;
+    jest
+      .spyOn(Element.prototype, "clientWidth", "get")
+      .mockImplementation(() => width);
+
+    mockRowHeights(() => 40);
+    const wrapper = table(data(100), options);
+    expect(MockResizeObserver.instances).toHaveLength(1);
+    const observer = MockResizeObserver.instances[0];
+    expect(observer.observed[0]).toBe(
+      wrapper.find(".cl-table-wrapper").getDOMNode(),
+    );
+    expect(addSpy.mock.calls.map(call => call[0])).not.toContain("resize");
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    // Height-only notifications are ignored, as in the window fallback.
+    mockRowHeights(() => 20);
+    observer.callback();
+    expect(spacerHeight(wrapper, "after")).toBe("1940px");
+
+    width = 500;
+    observer.callback();
+    wrapper.update();
+    expect(spacerHeight(wrapper, "after")).toBe("1860px");
+
+    wrapper.unmount();
+    expect(observer.disconnected).toBe(true);
+  });
+
+  it("does not create a ResizeObserver when variable-height mode is off", () => {
+    (window as { ResizeObserver?: unknown }).ResizeObserver =
+      MockResizeObserver;
+    const wrapper = table(data(100), {
+      ...options,
+      virtualizedVariableHeight: false,
+    });
+    expect(MockResizeObserver.instances).toHaveLength(0);
+    wrapper.unmount();
   });
 });

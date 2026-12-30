@@ -152,6 +152,23 @@ function measureRowHeight(element: HTMLElement): number {
   return height > 0 ? height : element.offsetHeight;
 }
 
+// Cheap content signature for rowHeightsKey: the sort values of the first,
+// middle and last rows, so it costs three accessor calls whatever the row
+// count. It is a sample, not a comparison of every row. Two datasets that agree
+// on length, sort, page and these three values share a cache.
+function sampleSignature<T>(
+  data: T[],
+  sort: ColumnDescriptor<T>["sort"] | undefined,
+): string {
+  if (!data || data.length === 0 || !sort) {
+    return "";
+  }
+  const last = data.length - 1;
+  return [0, last >>> 1, last]
+    .map(index => String(sort(data[index])))
+    .join("\u001f");
+}
+
 // Returns the first index in [0, length) where the predicate holds, or length if
 // it never does. The predicate must be monotonic over the range.
 function firstIndexWhere(
@@ -358,6 +375,13 @@ export class SortedTable<T> extends React.Component<
 
   private viewport = React.createRef<HTMLDivElement>();
 
+  // Width watcher for variable-height mode. It is attached only while that mode
+  // is active: a ResizeObserver on the viewport when available, otherwise a
+  // window resize listener.
+  private resizeTarget: HTMLDivElement | null = null;
+  private resizeObserver: ResizeObserver | undefined;
+  private observedWidth = 0;
+
   // Memoised row offsets for variable-height windowing. Recomputed only when
   // the height cache, row count or estimate changes.
   private offsetMemo:
@@ -370,7 +394,12 @@ export class SortedTable<T> extends React.Component<
     | undefined;
 
   componentDidMount(): void {
+    this.attachResizeWatcher();
     this.measureRows();
+  }
+
+  componentWillUnmount(): void {
+    this.detachResizeWatcher();
   }
 
   componentDidUpdate(prevProps: SortedTableProps<T>): void {
@@ -395,8 +424,55 @@ export class SortedTable<T> extends React.Component<
         this.setState({ scrollTop: 0 });
       }
     }
+    this.attachResizeWatcher();
     this.measureRows();
   }
+
+  // attachResizeWatcher keeps the width watcher on the current viewport while
+  // variable-height mode is active, and detaches it otherwise.
+  private attachResizeWatcher(): void {
+    const viewport = this.variableHeightActive() ? this.viewport.current : null;
+    if (viewport === this.resizeTarget) {
+      return;
+    }
+    this.detachResizeWatcher();
+    if (!viewport) {
+      return;
+    }
+    this.resizeTarget = viewport;
+    this.observedWidth = viewport.clientWidth;
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(this.onViewportResize);
+      this.resizeObserver.observe(viewport);
+    } else {
+      window.addEventListener("resize", this.onViewportResize);
+    }
+  }
+
+  private detachResizeWatcher(): void {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = undefined;
+    }
+    window.removeEventListener("resize", this.onViewportResize);
+    this.resizeTarget = null;
+  }
+
+  // Row heights depend on the width, so a width change re-measures the rendered
+  // rows. Height-only changes are ignored: spacer changes alter the height and
+  // would otherwise loop.
+  private onViewportResize = (): void => {
+    const viewport = this.resizeTarget;
+    if (!viewport || !this.variableHeightActive()) {
+      return;
+    }
+    const width = viewport.clientWidth;
+    if (Math.abs(width - this.observedWidth) < ROW_HEIGHT_TOLERANCE) {
+      return;
+    }
+    this.observedWidth = width;
+    this.measureRows();
+  };
 
   private virtualRowHeight(): number {
     const height = this.props.virtualizedRowHeight;
@@ -423,17 +499,26 @@ export class SortedTable<T> extends React.Component<
     );
   }
 
-  // Identifies the rows the height cache belongs to. A change in data length,
-  // sort or pagination makes the cache stale, so it is ignored until the next
-  // measurement replaces it.
+  // Identifies the rows the height cache belongs to: data length, sort, page,
+  // and a sampled content signature (see sampleSignature). Data is never keyed
+  // by array reference, because callers may rebuild the array on every render.
+  // Limitation: the signature samples three rows, so a same-length dataset that
+  // matches them keeps the old cache. Only off-screen estimates can be stale
+  // that way, because rendered rows are re-measured after every update. When no
+  // column has a sort accessor, the signature is empty and only length, sort
+  // and page are compared.
   private rowHeightsKey(): string {
-    const { data, sortSetting, pagination } = this.props;
+    const { data, columns, sortSetting, pagination } = this.props;
+    const sortColumn =
+      columns?.find(c => c.name === sortSetting?.columnTitle && !!c.sort) ||
+      columns?.find(c => !!c.sort);
     return [
       data ? data.length : 0,
       sortSetting?.columnTitle,
       sortSetting?.ascending,
       pagination?.current,
       pagination?.pageSize,
+      sampleSignature(data, sortColumn?.sort),
     ].join("|");
   }
 
@@ -510,14 +595,23 @@ export class SortedTable<T> extends React.Component<
   // measurements settle.
   private measureRows(): void {
     const viewport = this.viewport.current;
-    if (!this.variableHeightActive() || !viewport) {
+    if (!this.variableHeightActive()) {
+      // Drop the cache when the mode turns off, so a later re-enable cannot
+      // reuse heights from before. The cache is empty in the common case.
+      if (this.state.rowHeights.length > 0) {
+        this.setState({
+          rowHeights: NO_MEASURED_ROW_HEIGHTS,
+          rowHeightsKey: "",
+        });
+      }
+      return;
+    }
+    if (!viewport) {
       return;
     }
     const key = this.rowHeightsKey();
-    const base =
-      this.state.rowHeightsKey === key
-        ? this.state.rowHeights
-        : NO_MEASURED_ROW_HEIGHTS;
+    const keyChanged = this.state.rowHeightsKey !== key;
+    const base = keyChanged ? NO_MEASURED_ROW_HEIGHTS : this.state.rowHeights;
     const rowHeight = this.virtualRowHeight();
     const rows = viewport.querySelectorAll<HTMLElement>(
       "tr[data-virtual-index]",
@@ -528,7 +622,12 @@ export class SortedTable<T> extends React.Component<
       const index = Number(row.getAttribute("data-virtual-index"));
       const measured = measureRowHeight(row);
       // Layout-less environments such as jsdom report 0; keep the estimate.
-      if (!Number.isInteger(index) || !(measured > 0)) {
+      // Infinity and NaN are not real heights either.
+      if (
+        !Number.isInteger(index) ||
+        !Number.isFinite(measured) ||
+        measured <= 0
+      ) {
         continue;
       }
       const cached = base[index] !== undefined ? base[index] : rowHeight;
@@ -538,8 +637,14 @@ export class SortedTable<T> extends React.Component<
       next = next || base.slice();
       next[index] = measured;
     }
-    if (next) {
-      this.setState({ rowHeights: next, rowHeightsKey: key });
+    // Clear a cache from an old key, so a later return to that key cannot reuse
+    // it. This shares the setState that a real measurement would cause, and an
+    // empty cache needs no clearing, so the common case adds no extra render.
+    if (next || (keyChanged && this.state.rowHeights.length > 0)) {
+      this.setState({
+        rowHeights: next || NO_MEASURED_ROW_HEIGHTS,
+        rowHeightsKey: key,
+      });
     }
   }
 
