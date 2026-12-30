@@ -11,6 +11,10 @@
       "acceptance": "Verified Go archive and OSS release; helper/unit/integration/vet evidence with explicit skips.",
       "implementation_status": "validated-local-prerequisite",
       "owner": "unassigned",
+      "status": "done",
+      "status_evidence": [
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (executed checks 1-7 at 2d2befea, an ancestor of HEAD; skip of TestThreeNodeSlice recorded)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -23,6 +27,11 @@
       "acceptance": "Correct #8 contracts; refresh #25 without reverting parent fixes; pinned source references.",
       "implementation_status": "draft-documentation",
       "owner": "unassigned",
+      "status": "docs-only",
+      "status_evidence": [
+        "docs/fgdb/architecture/runtime-contracts.md (foundation draft, PR #27)",
+        "docs/fgdb/delivery/README.md (reconciliation of #8/#25 still listed as pending)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -35,6 +44,12 @@
       "acceptance": "Audit public feature index, classify existing support and uncertainty, pin target semantics and record maintainer-accepted scope.",
       "implementation_status": "seed-register-only",
       "owner": "unassigned",
+      "status": "docs-only",
+      "status_evidence": [
+        "docs/fgdb/delivery/comparison-log.json",
+        "docs/fgdb/delivery/enterprise-parity.md",
+        "no maintainer-accepted scope recorded"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -47,6 +62,13 @@
       "acceptance": "For each feature separately: permitted-core classification or named spec author, behavior-only spec, maintainer approval and separate implementer; no blanket approval.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "docs-only",
+      "status_evidence": [
+        "docs/fgdb/CLEANROOM.md",
+        "docs/fgdb/delivery/feature-handoff.md",
+        "docs/fgdb/spec/par-031-backup-restore-v1.md (Draft v1, unsealed)",
+        "no per-feature routing record"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -59,6 +81,14 @@
       "acceptance": "Reject invalid/wildcard advertised hosts before drops; fix or refuse unsafe COPY; preserve rows on refusal; address known #17 review items.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "partial",
+      "status_evidence": [
+        "pkg/cmd/fgdb-backup/restore.go (listenImport, refuseWildcardBind)",
+        "pkg/cmd/fgdb-backup/cli_fixes_test.go TestWildcardBindNeedsAdvertise",
+        "pkg/cmd/fgdb-backup/restore_listener_unit_test.go TestReviewImportListenerWildcardRefusesPlan",
+        "pkg/cmd/fgdb-backup/restore_listener_order_test.go TestInPlaceImportListenerRefusalKeepsRows, TestServedImportSkipsCopyAndImplicitS3",
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (#17 findings not in tree)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -71,6 +101,15 @@
       "acceptance": "Exact values/types/privileges scope, corruption and interruption, GC expiry, sequences, old artifacts, local/S3 and failed-restore preservation.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "partial",
+      "status_evidence": [
+        "pkg/cmd/fgdb-backup/roundtrip_test.go TestRoundtrip",
+        "pkg/cmd/fgdb-backup/import_array_typmod_test.go",
+        "pkg/cmd/fgdb-backup/review_test.go TestArrayColumnsBothLoadModes",
+        "pkg/cmd/fgdb-backup/s3_test.go TestS3AbortDeletesPartial",
+        "pkg/cmd/fgdb-backup/logic_test.go TestAbortDoesNotPublish",
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (value and destructive-failure coverage incomplete)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -84,6 +123,12 @@
       "acceptance": "Versioned schedule plan, overlap/lease fencing, retry, bounded cancellation, timezone, secret handling and safe retention; backup chains not pruned unsafely.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "partial",
+      "status_evidence": [
+        "pkg/cmd/fgdb-backup/backup.go, lock.go (backup lease)",
+        "pkg/cmd/fgdb-backup/safety_extra_test.go TestBackupLeaseRefusesConcurrentRuns",
+        "docs/fgdb/backup.md (no schedule plan or scheduler; prune covers swapped copies only)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -97,6 +142,11 @@
       "acceptance": "Approved protection contract; authenticated integrity, key recovery/rotation, truncation and wrong-key tests; S3 SSE scope remains separately labeled.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "docs/fgdb/backup.md (client-side encryption not implemented)",
+        "S3 server-side encryption flags only: pkg/cmd/fgdb-backup/s3_test.go TestS3LatestUsesConfiguredEncryption (separately labeled scope)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -109,6 +159,12 @@
       "acceptance": "Driver protocol matrix, error codes, serializable retries, ambiguity handling, exact type behavior and explicit unsupported cases.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "in-progress",
+      "status_evidence": [
+        "pkg/fgdbtest/capabilities (TestOSSCapabilities; OSS-001..008 in fgdb/test/claims.yaml)",
+        "docs/fgdb/oss-capabilities.md",
+        "cluster-backed capability run not executed in docs/fgdb/delivery/local-validation-2026-10-20.md"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -121,6 +177,13 @@
       "acceptance": "Majority/minority, crashes, node replacement, split/merge, partitions and disk fault campaigns; consistency invariants beyond a single-key register.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "in-progress",
+      "status_evidence": [
+        "pkg/fgdbtest/scenarios/cluster/cluster_test.go TestThreeNodeSlice (skipped in local-validation)",
+        "pkg/fgdbtest/faults/faults_test.go TestPartitionAndDiskStayNamed (partition and disk faults reported NOT tested)",
+        "pkg/fgdbtest/invariants (Porcupine checker)",
+        "fgdb/test/claims.yaml REPL-001, FT-001..011"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -135,6 +198,11 @@
       "acceptance": "Refactor reusable behavior behind a reviewed interface; no exec of CLI from node; durable progress, repeat-safe effects, ownership transfer, cancellation and auth.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "no fgdb references under pkg/jobs",
+        "docs/fgdb/backup.md (separate CLI; no server job integration)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -147,6 +215,12 @@
       "acceptance": "Actual candidate build; disallowed-import test; binary identity; artifact checksums; ship compatible independent CLI fallback with a support matrix.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "partial",
+      "status_evidence": [
+        "docs/fgdb/releases.md (v23.2.15-fgdb.1 tarball and image include fgdb-backup)",
+        "fgdb/test/run.sh pr (CHECK-IMPORTS pass per local-validation)",
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (no candidate Bazel build executed)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -160,6 +234,10 @@
       "acceptance": "Same logical backup corpus through native and external paths; native crash/adoption/cancel tests; mixed-version/rollback; reject format mismatches and verify restore after release packaging.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "depends on N02 and N01; no native-path test evidence"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -173,6 +251,10 @@
       "acceptance": "Approved SQL syntax, scope, result and SQLSTATE contracts, privilege and transaction behavior, job control, old/new artifact handling and independent conformance tests. Explicitly decide Enterprise backup-file interchange; internal job integration alone is not parity.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "no approved native SQL BACKUP contract in repo; BACKUP gate GATE-001 still rejects"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -187,6 +269,11 @@
       "acceptance": "Capture inserts/updates/deletes/DDL over an explicit interval, atomic progress, chain manifests and interrupted-layer recovery; no updated_at polling substitute.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "no incremental export in pkg/cmd/fgdb-backup",
+        "docs/fgdb/backup.md (full logical copies only)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -199,6 +286,10 @@
       "acceptance": "Protect required history, restore chosen times across DDL/deletes/transactions, reject gaps and expired intervals; prove chain retention safety.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "no revision history or PITR code or docs under pkg/cmd/fgdb-backup or docs/fgdb"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -212,6 +303,10 @@
       "acceptance": "Approved locality rules and complete declared catalog/security/schedule recovery; explicit unsupported operational state; cross-region restore drills.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "docs/fgdb/delivery/comparison-log.json B-LOCALITY (no locality-aware execution)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -226,6 +321,10 @@
       "acceptance": "Consistent initial scan and changes/deletes; declared at-least-once or stronger contract; deterministic event identity, backpressure and sink faults.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "docs/fgdb/oss-capabilities.md (CREATE CHANGEFEED gate GATE-004; no delivery implementation)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -238,6 +337,10 @@
       "acceptance": "Resume without omissions across split/merge/restart; define resolved progress, schema transitions, duplicate delivery and slow consumers.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "docs/fgdb/oss-capabilities.md (changefeed gates only)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -252,6 +355,11 @@
       "acceptance": "Approved v23.2 target: consistent bootstrap/catchup/cutover, transactionally valid destination, bounded measured loss and recovery; failback only if separately scoped.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "pkg/repstream (hook API only, REP-001 in fgdb/test/claims.yaml)",
+        "GATE-011 virtual-cluster replication gate"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -266,6 +374,11 @@
       "acceptance": "Document supported placement policies, test region-loss survival/residency, and identify actual serving replicas and staleness bounds.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "GATE-012 and GATE-013 (multi-region gates)",
+        "no placement or follower-read evidence in docs/fgdb"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -281,6 +394,11 @@
       "acceptance": "Approved encryption boundary, crash-safe key rotation and restore/restart recovery, no key leakage; filesystem encryption not silently counted.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "pkg/sql/sem/builtins/pgcrypto is SQL functions, not store key lifecycle",
+        "docs/fgdb/features/pgcrypto.md"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -295,6 +413,14 @@
       "acceptance": "Fine-grained scope inventory; JWT/identity expiry and rotation, role mapping, policy audit delivery/redaction, and denied-access tests.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "partial",
+      "status_evidence": [
+        "pkg/fgdb/auditlog (PAR-210)",
+        "pkg/fgdb/auditlog/auditlog_test.go TestUserAuditConfigLimits, TestOversizedRuntimeConfigKeepsPrevious",
+        "pkg/fgdb/auditlog/integration_test.go TestRoleAuditEvents",
+        "docs/fgdb/features/role-audit-log.md (PR #59, commit 6e55d508)",
+        "no identity expiry, rotation or role-mapping evidence"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -309,6 +435,11 @@
       "acceptance": "Inventory procedures/UDF/isolation cases first; implement only gaps with exact SQL/error/transaction semantics and upgrade tests.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "GATE-017 and GATE-018 (PL/pgSQL gates)",
+        "no procedure or isolation gap inventory in docs/fgdb/delivery"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -322,6 +453,10 @@
       "acceptance": "Named metrics and result contracts, privileged visibility, retention and measured overhead; avoid rebuilding already present diagnostics.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "no named observability gap contract in docs/fgdb"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -349,6 +484,10 @@
       "acceptance": "Every scoped behavior/dimension has passing candidate evidence; no unknowns hidden; independent fault/upgrade/restore review; any exclusions named as profile limits, not full parity.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "depends on D02, B04, P00-P12 and N04; none accepted"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -361,6 +500,10 @@
       "acceptance": "Freeze an exact newer release/edition and public behavior snapshot; expand beyond the three discovery examples.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "docs/fgdb/delivery/enterprise-parity.md (newer target not pinned)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -375,6 +518,10 @@
       "acceptance": "Specify loop prevention, conflict policy, deletion/schema handling, transactions and convergence; do not equate this with physical replication.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "seed row only: docs/fgdb/delivery/comparison-log.json (planned_slice L01)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -390,6 +537,10 @@
       "acceptance": "Default-deny and role combinations, write checks, prepared plans, views/joins, backup and CDC data-exposure tests; no proxy-only equivalence.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "seed row only: docs/fgdb/delivery/comparison-log.json (planned_slice L02)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -405,6 +556,10 @@
       "acceptance": "Pin APIs and exact/approximate contracts; recall/latency/memory evidence under concurrent writes, faults and upgrades.",
       "implementation_status": "proposed",
       "owner": "unassigned",
+      "status": "not-started",
+      "status_evidence": [
+        "seed row only: docs/fgdb/delivery/comparison-log.json (planned_slice L03)"
+      ],
       "estimate": "Scope first; no calendar commitment"
     },
     {
@@ -417,6 +572,11 @@
       "acceptance": "Source-backed ideas, existing-support inventory, user value, relative cost/risk and dependencies; no implementation implied.",
       "implementation_status": "initial-discovery-documented",
       "owner": "unassigned",
+      "status": "docs-only",
+      "status_evidence": [
+        "docs/fgdb/delivery/courtesy-features.md (initial discovery)",
+        "docs/fgdb/delivery/comparison-sources.md"
+      ],
       "estimate": "Scope first; no calendar commitment"
     }
   ]

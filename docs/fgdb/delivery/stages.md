@@ -75,3 +75,15 @@ L00 freezes the exact newer target after the baseline. L01–L03 seed logical re
 Keep each PR about one behavioral slice. Its description names the acceptance clauses, failure behavior, rollback, executed tests and known skips. Do not merge the planning PRs as though they contain implementation. Retarget the documentation stack in order; do not force-update #8/#25. Revisit source references and test provenance whenever a dependent PR changes.
 
 The stopping condition is evidence for an explicitly accepted scope, not exhaustion of a feature-name checklist. Never turn `partial`, unrun or skipped evidence into an achieved guarantee.
+
+## Slice status vocabulary
+
+Each slice in [slices.json](slices.json) has a `status` field and a `status_evidence` list of repository paths, commit ids or PR numbers. `implementation_status` and `owner` are separate fields and are not changed by `status`. Owners stay `unassigned` until the maintainer assigns them.
+
+- `not-started`: no code, test or accepted document in the repository meets any clause of the acceptance text.
+- `docs-only`: a planning document or decision record exists, but the acceptance text asks for a decision or document that is not yet accepted.
+- `in-progress`: harness or tooling exists for the acceptance text, but no clause has executed evidence yet.
+- `partial`: some acceptance clauses have executed evidence in the repository, and at least one clause does not. Partial is not done.
+- `done`: every acceptance clause has evidence in the repository. Planning documents alone never make a slice done.
+
+A check that was not run, or was skipped, does not count toward `done` unless the acceptance text names that skip as allowed. When a status changes, update `status_evidence` in the same change.
