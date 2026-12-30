@@ -110,13 +110,18 @@ ${strings_output}" >/dev/null; then
     echo "verify-oss-binary: strict CCL check requires the OSS UI bundle: ${ui_bundle}" >&2
     exit 1
   fi
-  if grep -aE 'crdb-protobuf-client-ccl|enginepbccl|pkg/ccl(/|:|$)|pkg/ui/distccl' "$ui_bundle" >/dev/null; then
-    echo "verify-oss-binary: strict CCL reference is present in the OSS UI bundle" >&2
-    exit 1
-  elif [[ $? -ne 1 ]]; then
-    echo "verify-oss-binary: strict CCL scan failed" >&2
-    exit 1
-  fi
+  shopt -s nullglob
+  ui_assets=("$ui_bundle" "$(dirname "$ui_bundle")"/*.chunk.js)
+  shopt -u nullglob
+  for ui_asset in "${ui_assets[@]}"; do
+    if grep -aE 'crdb-protobuf-client-ccl|enginepbccl|pkg/ccl(/|:|$)|pkg/ui/distccl' "$ui_asset" >/dev/null; then
+      echo "verify-oss-binary: strict CCL reference is present in the OSS UI bundle" >&2
+      exit 1
+    elif [[ $? -ne 1 ]]; then
+      echo "verify-oss-binary: strict CCL scan failed" >&2
+      exit 1
+    fi
+  done
 fi
 
 echo "Running: ${bin} version"

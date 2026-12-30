@@ -77,6 +77,11 @@ for marker in '@cockroachlabs/crdb-protobuf-client-ccl' 'enginepbccl.EncryptionS
   echo "$marker" >"$ui_bundle"
   expect_failure "CCL UI marker: $marker" 'forbidden reference in the OSS UI bundle'
 done
+echo 'clean OSS UI' >"$ui_bundle"
+ui_chunk="$(dirname "$ui_bundle")/test.chunk.js"
+echo 'enginepbccl.EncryptionStatus' >"$ui_chunk"
+expect_failure 'a CCL marker only in a UI chunk' 'forbidden reference in the OSS UI bundle'
+rm "$ui_chunk"
 for setting in '' 1 false; do
   export FGDB_STRICT_CCL=$setting TEST_GRAPH=//pkg/ccl/example:lib
   expect_failure "CCL graph with strict=$setting" 'forbidden OSS dependency'

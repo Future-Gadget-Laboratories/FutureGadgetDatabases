@@ -180,6 +180,15 @@ for marker in '@cockroachlabs/crdb-protobuf-client-ccl' 'enginepbccl.EncryptionS
   echo 'clean OSS UI' >"$ui_bundle"
 done
 
+ui_chunk="$(dirname "$ui_bundle")/test.chunk.js"
+echo 'enginepbccl.EncryptionStatus' >"$ui_chunk"
+if PATH="${tmp}/bin:${PATH}" "$script" "${tmp}/binary" >"${tmp}/out" 2>"${tmp}/err"; then
+  echo "verify-oss-binary accepted a CCL marker only in a UI chunk" >&2
+  exit 1
+fi
+grep -q 'strict CCL reference is present in the OSS UI bundle' "${tmp}/err"
+rm "$ui_chunk"
+
 # Scanner errors must fail closed for both the symbol/string and UI scans.
 export TEST_REAL_GREP
 TEST_REAL_GREP=$(command -v grep)

@@ -15,4 +15,4 @@ export const StatementDetails = React.lazy(loadStatementDetails);
 export const NodeGraphs = React.lazy(loadNodeGraphs);
 export const SnapshotRouter = React.lazy(loadSnapshotRouter);
 
-export const RouteLoading = () => <div role="status">Loading...</div>;
+export const RouteLoading = () => <output>Loading...</output>;
