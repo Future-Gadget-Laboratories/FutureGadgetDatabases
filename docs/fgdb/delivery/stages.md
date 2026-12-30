@@ -81,7 +81,7 @@ The stopping condition is evidence for an explicitly accepted scope, not exhaust
 Each slice in [slices.json](slices.json) has a `status` field and a `status_evidence` list of repository paths, commit ids or PR numbers. `implementation_status` and `owner` are separate fields and are not changed by `status`. Owners stay `unassigned` until the maintainer assigns them.
 
 - `not-started`: no code, test or accepted document in the repository meets any clause of the acceptance text.
-- `docs-only`: a planning document or decision record exists, but the acceptance text asks for a decision or document that is not yet accepted.
+- `docs-only`: a planning, draft or initial-discovery document or decision record exists, but the acceptance text asks for a decision or document that is not yet accepted, so acceptance is incomplete.
 - `in-progress`: harness or tooling exists for the acceptance text, but no clause has executed evidence yet.
 - `partial`: some acceptance clauses have executed evidence in the repository, and at least one clause does not. Partial is not done.
 - `done`: every acceptance clause has evidence in the repository. Planning documents alone never make a slice done.

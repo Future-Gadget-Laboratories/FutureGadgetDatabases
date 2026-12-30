@@ -13,7 +13,7 @@
       "owner": "unassigned",
       "status": "done",
       "status_evidence": [
-        "docs/fgdb/delivery/local-validation-2026-10-20.md (executed checks 1-7 at 2d2befea, an ancestor of HEAD; skip of TestThreeNodeSlice recorded)"
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (executed checks 1-7 at 2d2befea; skip of TestThreeNodeSlice recorded)"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -81,13 +81,13 @@
       "acceptance": "Reject invalid/wildcard advertised hosts before drops; fix or refuse unsafe COPY; preserve rows on refusal; address known #17 review items.",
       "implementation_status": "proposed",
       "owner": "unassigned",
-      "status": "partial",
+      "status": "in-progress",
       "status_evidence": [
         "pkg/cmd/fgdb-backup/restore.go (listenImport, refuseWildcardBind)",
         "pkg/cmd/fgdb-backup/cli_fixes_test.go TestWildcardBindNeedsAdvertise",
         "pkg/cmd/fgdb-backup/restore_listener_unit_test.go TestReviewImportListenerWildcardRefusesPlan",
         "pkg/cmd/fgdb-backup/restore_listener_order_test.go TestInPlaceImportListenerRefusalKeepsRows, TestServedImportSkipsCopyAndImplicitS3",
-        "docs/fgdb/delivery/local-validation-2026-10-20.md (#17 findings not in tree)"
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (does not test unmerged #17/#24 implementation; existing backup tests do not cover all B01/B02 cases; a green baseline does not erase the known #17 findings)"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -104,11 +104,11 @@
       "status": "partial",
       "status_evidence": [
         "pkg/cmd/fgdb-backup/roundtrip_test.go TestRoundtrip",
-        "pkg/cmd/fgdb-backup/import_array_typmod_test.go",
+        "pkg/cmd/fgdb-backup/import_array_typmod_test.go TestImportKeepsArrayTypeModifiers (added after 2d2befea; not covered by the local-validation checks)",
         "pkg/cmd/fgdb-backup/review_test.go TestArrayColumnsBothLoadModes",
         "pkg/cmd/fgdb-backup/s3_test.go TestS3AbortDeletesPartial",
         "pkg/cmd/fgdb-backup/logic_test.go TestAbortDoesNotPublish",
-        "docs/fgdb/delivery/local-validation-2026-10-20.md (value and destructive-failure coverage incomplete)"
+        "docs/fgdb/delivery/local-validation-2026-10-20.md (check 4 at 2d2befea: backup module go test ./..., 68 passing, 0 skipped; value and destructive-failure coverage incomplete)"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -161,7 +161,7 @@
       "owner": "unassigned",
       "status": "in-progress",
       "status_evidence": [
-        "pkg/fgdbtest/capabilities (TestOSSCapabilities; OSS-001..008 in fgdb/test/claims.yaml)",
+        "pkg/fgdbtest/capabilities TestOSSCapabilities (skips unless FGDB_COCKROACH is set; no recorded execution); OSS-001..008 in fgdb/test/claims.yaml",
         "docs/fgdb/oss-capabilities.md",
         "cluster-backed capability run not executed in docs/fgdb/delivery/local-validation-2026-10-20.md"
       ],
@@ -236,7 +236,7 @@
       "owner": "unassigned",
       "status": "not-started",
       "status_evidence": [
-        "depends on N02 and N01; no native-path test evidence"
+        "docs/fgdb/delivery/slices.json (depends on N02 and N01); no native-path test evidence"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -253,7 +253,7 @@
       "owner": "unassigned",
       "status": "not-started",
       "status_evidence": [
-        "no approved native SQL BACKUP contract in repo; BACKUP gate GATE-001 still rejects"
+        "fgdb/test/claims.yaml GATE-001 (PAR-001 BACKUP statement gate); no approved native SQL BACKUP contract in repo; BACKUP gate still rejects"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -358,7 +358,7 @@
       "status": "not-started",
       "status_evidence": [
         "pkg/repstream (hook API only, REP-001 in fgdb/test/claims.yaml)",
-        "GATE-011 virtual-cluster replication gate"
+        "fgdb/test/claims.yaml GATE-011 (virtual-cluster replication gate)"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
@@ -376,7 +376,7 @@
       "owner": "unassigned",
       "status": "not-started",
       "status_evidence": [
-        "GATE-012 and GATE-013 (multi-region gates)",
+        "fgdb/test/claims.yaml GATE-012 and GATE-013 (multi-region gates)",
         "no placement or follower-read evidence in docs/fgdb"
       ],
       "estimate": "Scope first; no calendar commitment"
@@ -419,6 +419,7 @@
         "pkg/fgdb/auditlog/auditlog_test.go TestUserAuditConfigLimits, TestOversizedRuntimeConfigKeepsPrevious",
         "pkg/fgdb/auditlog/integration_test.go TestRoleAuditEvents",
         "docs/fgdb/features/role-audit-log.md (PR #59, commit 6e55d508)",
+        "docs/fgdb/features/role-audit-log.md records bazel test //pkg/fgdb/auditlog:auditlog_test passed at 8792062a (Nov 22 2026), including TestRoleAuditEvents",
         "no identity expiry, rotation or role-mapping evidence"
       ],
       "estimate": "Scope first; no calendar commitment"
@@ -437,7 +438,7 @@
       "owner": "unassigned",
       "status": "not-started",
       "status_evidence": [
-        "GATE-017 and GATE-018 (PL/pgSQL gates)",
+        "fgdb/test/claims.yaml GATE-017 and GATE-018 (PL/pgSQL gates)",
         "no procedure or isolation gap inventory in docs/fgdb/delivery"
       ],
       "estimate": "Scope first; no calendar commitment"
@@ -486,7 +487,7 @@
       "owner": "unassigned",
       "status": "not-started",
       "status_evidence": [
-        "depends on D02, B04, P00-P12 and N04; none accepted"
+        "docs/fgdb/delivery/slices.json (depends on D02, B04, P00-P12 and N04); none accepted"
       ],
       "estimate": "Scope first; no calendar commitment"
     },
