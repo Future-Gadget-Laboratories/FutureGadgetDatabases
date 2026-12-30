@@ -104,6 +104,18 @@ interface SortedTableProps<T> {
   loading?: boolean;
   loadingLabel?: string;
   disableSortSizeLimit?: number;
+  // Fixed-height windowing is opt-in. Rows must actually have the specified
+  // height (70px by default); expandable tables render every row. The viewport
+  // includes the header, and sorting or changing pages resets its scroll.
+  virtualized?: boolean;
+  virtualizedHeight?: number;
+  virtualizedRowHeight?: number;
+  virtualizedOverscan?: number;
+  // Opt-in on top of virtualized. Row heights are estimated with
+  // virtualizedRowHeight, then replaced by heights measured from the rendered
+  // rows. Ignored when the table is expandable. Off by default, which keeps the
+  // fixed-height windowing above.
+  virtualizedVariableHeight?: boolean;
   // empty state for table
   empty?: boolean;
   emptyProps?: EmptyPanelProps;
@@ -111,6 +123,69 @@ interface SortedTableProps<T> {
 
 interface SortedTableState {
   expandedRows: Set<string>;
+  scrollTop: number;
+  // Measured body row heights for variable-height virtualization, indexed by
+  // row index. They only apply while rowHeightsKey matches the current data,
+  // sort and pagination (see rowHeightsKey()).
+  rowHeights: number[];
+  rowHeightsKey: string;
+}
+
+interface VariableWindow {
+  start: number;
+  end: number;
+  // Heights of the spacer rows above and below the rendered window.
+  before: number;
+  after: number;
+}
+
+// Measured heights within this many pixels of the cached value are treated as
+// unchanged, so sub-pixel layout noise cannot trigger another render.
+const ROW_HEIGHT_TOLERANCE = 0.5;
+const NO_MEASURED_ROW_HEIGHTS: number[] = [];
+
+// Rendered height of an element. Falls back to offsetHeight when the bounding
+// rect reports nothing.
+function measureRowHeight(element: HTMLElement): number {
+  const rect = element.getBoundingClientRect();
+  const height = rect ? rect.height : 0;
+  return height > 0 ? height : element.offsetHeight;
+}
+
+// Cheap content signature for rowHeightsKey: the sort values of the first,
+// middle and last rows, so it costs three accessor calls whatever the row
+// count. It is a sample, not a comparison of every row. Two datasets that agree
+// on length, sort, page and these three values share a cache.
+function sampleSignature<T>(
+  data: T[],
+  sort: ColumnDescriptor<T>["sort"] | undefined,
+): string {
+  if (!data || data.length === 0 || !sort) {
+    return "";
+  }
+  const last = data.length - 1;
+  return [0, last >>> 1, last]
+    .map(index => String(sort(data[index])))
+    .join("\u001f");
+}
+
+// Returns the first index in [0, length) where the predicate holds, or length if
+// it never does. The predicate must be monotonic over the range.
+function firstIndexWhere(
+  length: number,
+  predicate: (index: number) => boolean,
+): number {
+  let low = 0;
+  let high = length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (predicate(mid)) {
+      high = mid;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return low;
 }
 
 /**
@@ -293,6 +368,318 @@ export class SortedTable<T> extends React.Component<
   // will persist if the user navigates to a different page and back.
   state: SortedTableState = {
     expandedRows: new Set<string>(),
+    scrollTop: 0,
+    rowHeights: NO_MEASURED_ROW_HEIGHTS,
+    rowHeightsKey: "",
+  };
+
+  private viewport = React.createRef<HTMLDivElement>();
+
+  // Width watcher for variable-height mode. It is attached only while that mode
+  // is active: a ResizeObserver on the viewport when available, otherwise a
+  // window resize listener.
+  private resizeTarget: HTMLDivElement | null = null;
+  private resizeObserver: ResizeObserver | undefined;
+  private observedWidth = 0;
+
+  // Memoised row offsets for variable-height windowing. Recomputed only when
+  // the height cache, row count or estimate changes.
+  private offsetMemo:
+    | {
+        heights: number[];
+        count: number;
+        rowHeight: number;
+        offsets: number[];
+      }
+    | undefined;
+
+  componentDidMount(): void {
+    this.attachResizeWatcher();
+    this.measureRows();
+  }
+
+  componentWillUnmount(): void {
+    this.detachResizeWatcher();
+  }
+
+  componentDidUpdate(prevProps: SortedTableProps<T>): void {
+    const virtualized =
+      !!this.props.virtualized && !this.props.expandableConfig;
+    const wasVirtualized =
+      !!prevProps.virtualized && !prevProps.expandableConfig;
+    if (
+      virtualized !== wasVirtualized ||
+      (virtualized &&
+        (prevProps.sortSetting?.columnTitle !==
+          this.props.sortSetting?.columnTitle ||
+          prevProps.sortSetting?.ascending !==
+            this.props.sortSetting?.ascending ||
+          prevProps.pagination?.current !== this.props.pagination?.current ||
+          prevProps.pagination?.pageSize !== this.props.pagination?.pageSize))
+    ) {
+      if (this.viewport.current) {
+        this.viewport.current.scrollTop = 0;
+      }
+      if (this.state.scrollTop !== 0) {
+        this.setState({ scrollTop: 0 });
+      }
+    }
+    this.attachResizeWatcher();
+    this.measureRows();
+  }
+
+  // attachResizeWatcher keeps the width watcher on the current viewport while
+  // variable-height mode is active, and detaches it otherwise.
+  private attachResizeWatcher(): void {
+    const viewport = this.variableHeightActive() ? this.viewport.current : null;
+    if (viewport === this.resizeTarget) {
+      return;
+    }
+    this.detachResizeWatcher();
+    if (!viewport) {
+      return;
+    }
+    this.resizeTarget = viewport;
+    this.observedWidth = viewport.clientWidth;
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(this.onViewportResize);
+      this.resizeObserver.observe(viewport);
+    } else {
+      window.addEventListener("resize", this.onViewportResize);
+    }
+  }
+
+  private detachResizeWatcher(): void {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = undefined;
+    }
+    window.removeEventListener("resize", this.onViewportResize);
+    this.resizeTarget = null;
+  }
+
+  // Row heights depend on the width, so a width change re-measures the rendered
+  // rows. Height-only changes are ignored: spacer changes alter the height and
+  // would otherwise loop.
+  private onViewportResize = (): void => {
+    const viewport = this.resizeTarget;
+    if (!viewport || !this.variableHeightActive()) {
+      return;
+    }
+    const width = viewport.clientWidth;
+    if (Math.abs(width - this.observedWidth) < ROW_HEIGHT_TOLERANCE) {
+      return;
+    }
+    this.observedWidth = width;
+    this.measureRows();
+  };
+
+  private virtualRowHeight(): number {
+    const height = this.props.virtualizedRowHeight;
+    return Number.isFinite(height) && height > 0 ? height : 70;
+  }
+
+  private virtualHeight(): number {
+    const height = this.props.virtualizedHeight;
+    return Number.isFinite(height) && height > 0 ? height : 600;
+  }
+
+  private virtualOverscan(): number {
+    const overscan = this.props.virtualizedOverscan;
+    return Number.isFinite(overscan) && overscan >= 0
+      ? Math.floor(overscan)
+      : 5;
+  }
+
+  private variableHeightActive(): boolean {
+    return (
+      !!this.props.virtualized &&
+      !this.props.expandableConfig &&
+      !!this.props.virtualizedVariableHeight
+    );
+  }
+
+  // Identifies the rows the height cache belongs to: data length, sort, page,
+  // and a sampled content signature (see sampleSignature). Data is never keyed
+  // by array reference, because callers may rebuild the array on every render.
+  // Limitation: the signature samples three rows, so a same-length dataset that
+  // matches them keeps the old cache. Only off-screen estimates can be stale
+  // that way, because rendered rows are re-measured after every update. When no
+  // column has a sort accessor, the signature is empty and only length, sort
+  // and page are compared.
+  private rowHeightsKey(): string {
+    const { data, columns, sortSetting, pagination } = this.props;
+    const sortColumn =
+      columns?.find(c => c.name === sortSetting?.columnTitle && !!c.sort) ||
+      columns?.find(c => !!c.sort);
+    return [
+      data ? data.length : 0,
+      sortSetting?.columnTitle,
+      sortSetting?.ascending,
+      pagination?.current,
+      pagination?.pageSize,
+      sampleSignature(data, sortColumn?.sort),
+    ].join("|");
+  }
+
+  private measuredRowHeights(): number[] {
+    return this.state.rowHeightsKey === this.rowHeightsKey()
+      ? this.state.rowHeights
+      : NO_MEASURED_ROW_HEIGHTS;
+  }
+
+  // rowOffsets returns prefix sums of the row heights: offsets[i] is the top of
+  // row i, and offsets[count] is the total height of the rows.
+  private rowOffsets(count: number): number[] {
+    const heights = this.measuredRowHeights();
+    const rowHeight = this.virtualRowHeight();
+    const memo = this.offsetMemo;
+    if (
+      memo &&
+      memo.heights === heights &&
+      memo.count === count &&
+      memo.rowHeight === rowHeight
+    ) {
+      return memo.offsets;
+    }
+    const offsets = new Array<number>(count + 1);
+    offsets[0] = 0;
+    for (let i = 0; i < count; i++) {
+      const measured = heights[i];
+      offsets[i + 1] =
+        offsets[i] + (measured !== undefined ? measured : rowHeight);
+    }
+    this.offsetMemo = { heights, count, rowHeight, offsets };
+    return offsets;
+  }
+
+  // variableWindow returns the rows to render for a scroll position and the
+  // spacer heights that stand in for the rows outside the window.
+  private variableWindow(
+    scrollTop: number,
+    count: number,
+    height: number,
+    overscan: number,
+  ): VariableWindow {
+    if (count <= 0) {
+      return { start: 0, end: 0, before: 0, after: 0 };
+    }
+    const offsets = this.rowOffsets(count);
+    const total = offsets[count];
+    // Clamp so the last viewport stays full, as the fixed-height path does.
+    const top = Math.min(Math.max(0, scrollTop), Math.max(0, total - height));
+    const bottom = top + height;
+    // The row containing `top` is the last one whose top is at or above it.
+    const first = Math.min(
+      firstIndexWhere(count + 1, i => offsets[i] > top) - 1,
+      count - 1,
+    );
+    // Rows before `past` start above the bottom of the viewport.
+    const past = Math.min(
+      count,
+      firstIndexWhere(count + 1, i => offsets[i] >= bottom),
+    );
+    const start = Math.max(0, first - overscan);
+    const end = Math.min(count, past + overscan);
+    return {
+      start,
+      end,
+      before: offsets[start],
+      after: total - offsets[end],
+    };
+  }
+
+  // measureRows reads the rendered body rows in variable-height mode and
+  // replaces cached heights that differ by at least ROW_HEIGHT_TOLERANCE.
+  // setState runs only when something changed, so the cycle stops once the
+  // measurements settle.
+  private measureRows(): void {
+    const viewport = this.viewport.current;
+    if (!this.variableHeightActive()) {
+      // Drop the cache when the mode turns off, so a later re-enable cannot
+      // reuse heights from before. The cache is empty in the common case.
+      if (this.state.rowHeights.length > 0) {
+        this.setState({
+          rowHeights: NO_MEASURED_ROW_HEIGHTS,
+          rowHeightsKey: "",
+        });
+      }
+      return;
+    }
+    if (!viewport) {
+      return;
+    }
+    const key = this.rowHeightsKey();
+    const keyChanged = this.state.rowHeightsKey !== key;
+    const base = keyChanged ? NO_MEASURED_ROW_HEIGHTS : this.state.rowHeights;
+    const rowHeight = this.virtualRowHeight();
+    const rows = viewport.querySelectorAll<HTMLElement>(
+      "tr[data-virtual-index]",
+    );
+    let next: number[] | undefined;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const index = Number(row.getAttribute("data-virtual-index"));
+      const measured = measureRowHeight(row);
+      // Layout-less environments such as jsdom report 0; keep the estimate.
+      // Infinity and NaN are not real heights either.
+      if (
+        !Number.isInteger(index) ||
+        !Number.isFinite(measured) ||
+        measured <= 0
+      ) {
+        continue;
+      }
+      const cached = base[index] !== undefined ? base[index] : rowHeight;
+      if (Math.abs(measured - cached) < ROW_HEIGHT_TOLERANCE) {
+        continue;
+      }
+      next = next || base.slice();
+      next[index] = measured;
+    }
+    // Clear a cache from an old key, so a later return to that key cannot reuse
+    // it. This shares the setState that a real measurement would cause, and an
+    // empty cache needs no clearing, so the common case adds no extra render.
+    if (next || (keyChanged && this.state.rowHeights.length > 0)) {
+      this.setState({
+        rowHeights: next || NO_MEASURED_ROW_HEIGHTS,
+        rowHeightsKey: key,
+      });
+    }
+  }
+
+  private onVirtualScroll = (event: React.UIEvent<HTMLDivElement>): void => {
+    // The header shares the scroll container; account for its height when
+    // translating the scroll position into a body row index.
+    const header = event.currentTarget.querySelector("thead");
+    const scrollTop = Math.max(
+      0,
+      event.currentTarget.scrollTop - (header ? header.offsetHeight : 0),
+    );
+    if (this.variableHeightActive()) {
+      // Re-render only when the rendered window would change.
+      const count = this.props.data ? this.paginatedData().length : 0;
+      const height = this.virtualHeight();
+      const overscan = this.virtualOverscan();
+      const next = this.variableWindow(scrollTop, count, height, overscan);
+      const current = this.variableWindow(
+        this.state.scrollTop,
+        count,
+        height,
+        overscan,
+      );
+      if (next.start !== current.start || next.end !== current.end) {
+        this.setState({ scrollTop });
+      }
+      return;
+    }
+    const rowHeight = this.virtualRowHeight();
+    if (
+      Math.floor(scrollTop / rowHeight) !==
+      Math.floor(this.state.scrollTop / rowHeight)
+    ) {
+      this.setState({ scrollTop });
+    }
   };
 
   getItemAt(rowIndex: number): T {
@@ -367,13 +754,64 @@ export class SortedTable<T> extends React.Component<
     const tableWrapperClass = cx("cl-table-wrapper", tableWrapperClassName);
     const tableStyleClass = cx("sort-table", className);
     const noResultsClass = cx("table__no-results");
+    const virtualized = this.props.virtualized && !expandableConfig;
+    const height = this.virtualHeight();
+    const rowHeight = this.virtualRowHeight();
+    const overscan = this.virtualOverscan();
+    const variable = this.variableHeightActive();
+    const visibleStart = Math.min(
+      Math.floor(this.state.scrollTop / rowHeight),
+      Math.max(0, count - Math.ceil(height / rowHeight)),
+    );
+    const fixedStart = virtualized ? Math.max(0, visibleStart - overscan) : 0;
+    const fixedEnd = virtualized
+      ? Math.min(
+          count,
+          visibleStart + Math.ceil(height / rowHeight) + overscan + 1,
+        )
+      : count;
+    const measuredWindow = variable
+      ? this.variableWindow(this.state.scrollTop, count, height, overscan)
+      : undefined;
+    const start = measuredWindow ? measuredWindow.start : fixedStart;
+    const end = measuredWindow ? measuredWindow.end : fixedEnd;
+    const beforeHeight = measuredWindow
+      ? measuredWindow.before
+      : start * rowHeight;
+    const afterHeight = measuredWindow
+      ? measuredWindow.after
+      : (count - end) * rowHeight;
+    const spacer = (key: string, pixels: number): React.ReactNode =>
+      pixels > 0 && (
+        <tr key={key} data-virtual-spacer={key}>
+          <td
+            colSpan={Math.max(1, columns.length)}
+            style={{
+              height: pixels,
+              padding: 0,
+              border: 0,
+              lineHeight: 0,
+            }}
+          />
+        </tr>
+      );
 
     if (empty) {
       return <EmptyPanel {...emptyProps} />;
     }
 
     return (
-      <div className={tableWrapperClass}>
+      <div
+        className={tableWrapperClass}
+        {...(virtualized
+          ? {
+              ref: this.viewport,
+              onScroll: this.onVirtualScroll,
+              tabIndex: 0,
+              style: { height, overflowY: "auto" as const },
+            }
+          : {})}
+      >
         <table className={tableStyleClass}>
           <TableHead
             columns={columns}
@@ -383,17 +821,23 @@ export class SortedTable<T> extends React.Component<
             firstCellBordered={firstCellBordered}
           />
           <tbody>
+            {!loading && virtualized && spacer("before", beforeHeight)}
             {!loading &&
-              times(count, (rowIndex: number) => (
-                <TableRow
-                  key={"row" + rowIndex}
-                  columns={columns}
-                  expandableConfig={expandableConfig}
-                  firstCellBordered={firstCellBordered}
-                  rowIndex={rowIndex}
-                  rowClass={rowClass}
-                />
-              ))}
+              times(end - start, (index: number) => {
+                const rowIndex = start + index;
+                return (
+                  <TableRow
+                    key={"row" + rowIndex}
+                    columns={columns}
+                    expandableConfig={expandableConfig}
+                    firstCellBordered={firstCellBordered}
+                    rowIndex={rowIndex}
+                    rowClass={rowClass}
+                    virtualIndex={variable ? rowIndex : undefined}
+                  />
+                );
+              })}
+            {!loading && virtualized && spacer("after", afterHeight)}
           </tbody>
         </table>
         {loading && <TableSpinner loadingLabel={loadingLabel} />}

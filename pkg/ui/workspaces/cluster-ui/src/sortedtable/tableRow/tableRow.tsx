@@ -22,6 +22,10 @@ interface TableRowProps {
   firstCellBordered: boolean;
   rowClass?: (rowIndex: number) => string;
   rowIndex: number;
+  // When set, rendered as data-virtual-index on the body <tr> so that
+  // variable-height virtualization can measure the row. Omitted otherwise,
+  // which keeps the rendered DOM unchanged.
+  virtualIndex?: number;
 }
 
 interface ExpansionProps {
@@ -78,6 +82,7 @@ export const TableRow: React.FC<TableRowProps> = ({
   firstCellBordered,
   rowIndex,
   rowClass,
+  virtualIndex,
 }) => {
   const classes = cx(
     "row-wrapper__row",
@@ -92,7 +97,11 @@ export const TableRow: React.FC<TableRowProps> = ({
     : null;
   return (
     <>
-      <tr className={classes} onClick={rowAction}>
+      <tr
+        className={classes}
+        onClick={rowAction}
+        data-virtual-index={virtualIndex}
+      >
         {expandableConfig && <ExpansionControl expanded={true} />}
         {columns.map((c: SortableColumn, colIndex: number) => {
           const cellClasses = cx(
