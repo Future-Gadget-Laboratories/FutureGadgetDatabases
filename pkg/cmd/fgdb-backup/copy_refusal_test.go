@@ -168,14 +168,68 @@ func TestVerifyAndRestoreReportOldArrayCasts(t *testing.T) {
 			if strings.Contains(stdout, "warning: app.public.t column c") != tc.want {
 				t.Fatalf("verify output:\n%s", stdout)
 			}
-			code, stderr := runQuiet(t, func() int {
-				return cmdRestore([]string{"--url", closedURL(t), "--src", src})
+
+			// verify --json carries the warning under "warnings".
+			stdout = captureStdout(t, func() {
+				if code := cmdVerify([]string{"--src", src, "--json"}); code != 0 {
+					t.Errorf("verify --json exit %d", code)
+				}
 			})
-			if code != 1 || strings.Contains(stderr, "warning: app.public.t column c") != tc.want {
-				t.Fatalf("restore exit %d\n%s", code, stderr)
+			var verifyJSON VerifyResult
+			if err := json.Unmarshal([]byte(stdout), &verifyJSON); err != nil {
+				t.Fatalf("verify --json: %v\n%s", err, stdout)
+			}
+			if !verifyJSON.OK || hasOldCastWarning(verifyJSON.Warnings) != tc.want {
+				t.Fatalf("verify --json = %+v", verifyJSON)
+			}
+
+			// Each restore form logs the warning to stderr before the connection
+			// fails. The JSON forms also carry it under "warnings" in the failed
+			// result. A closed port makes every form exit 1.
+			for _, mode := range []struct {
+				name    string
+				extra   []string
+				jsonOut bool
+			}{
+				{name: "restore"},
+				{name: "restore_json", extra: []string{"--json"}, jsonOut: true},
+				{name: "plan", extra: []string{"--plan"}},
+				{name: "plan_json", extra: []string{"--plan", "--json"}, jsonOut: true},
+			} {
+				t.Run(mode.name, func(t *testing.T) {
+					args := append([]string{"--url", closedURL(t), "--src", src}, mode.extra...)
+					code, stdout, stderr := capturePlan(t, args)
+					if code != 1 {
+						t.Fatalf("exit %d, want 1\n%s", code, stderr)
+					}
+					if strings.Contains(stderr, "warning: app.public.t column c") != tc.want {
+						t.Fatalf("stderr:\n%s", stderr)
+					}
+					if !mode.jsonOut {
+						return
+					}
+					var res RestoreResult
+					if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+						t.Fatalf("json: %v\n%s", err, stdout)
+					}
+					if res.OK || hasOldCastWarning(res.Warnings) != tc.want {
+						t.Fatalf("result = %+v", res)
+					}
+				})
 			}
 		})
 	}
+}
+
+// hasOldCastWarning reports whether warnings name the app.public.t column c
+// that writeArrayBackup gives a CHAR[] cast.
+func hasOldCastWarning(warnings []string) bool {
+	for _, w := range warnings {
+		if strings.Contains(w, "app.public.t column c") {
+			return true
+		}
+	}
+	return false
 }
 
 func closedURL(t *testing.T) string {
