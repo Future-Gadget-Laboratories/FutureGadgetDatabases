@@ -138,7 +138,7 @@ was added as the second lookup column, so the lookup should miss the row.
 
 ### Test status
 
-Runs on Lithium, branch `fgdb/par-202-lookup-join-computed-idx`, with the fix applied.
+Runs on branch `fgdb/par-202-lookup-join-computed-idx`, with the fix applied.
 
 Before the fix, the committed `lookup_join` file stops at its first expected hint error, so it
 reports 186 statements and 1 failure on both `local` and `local-vec-off` (the hinted join into the
