@@ -69,6 +69,7 @@ const LOADING_CLUSTER_STATUS = /Loading cluster status.*/;
 const NODE_LOG_HEADER = /Logs Node.*/;
 const JOBS_HEADER = "Jobs";
 const SQL_ACTIVITY_HEADER = "SQL Activity";
+const LAZY_ROUTE_TEST_TIMEOUT = 30_000;
 const ADVANCED_DEBUG_HEADER = "Advanced Debug";
 const REDUX_DEBUG_HEADER = "Redux State";
 const CUSTOM_METRICS_CHART_HEADER = "Custom Chart";
@@ -144,10 +145,14 @@ describe("Routing to", () => {
     /* time series metrics */
   }
   describe("'/metrics' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
     test("redirected to '/metrics/overview/cluster'", () => {
       navigateToPath("/metrics");
@@ -156,24 +161,36 @@ describe("Routing to", () => {
   });
 
   describe("'/metrics/overview/cluster' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/overview/cluster");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/overview/cluster");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/metrics/overview/node' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/overview/node");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/overview/node");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/metrics/:dashboardNameAttr' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/some-dashboard");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/some-dashboard");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
     test("redirected to '/metrics/:${dashboardNameAttr}/cluster'", () => {
       navigateToPath("/metrics/some-dashboard");
@@ -182,17 +199,25 @@ describe("Routing to", () => {
   });
 
   describe("'/metrics/:dashboardNameAttr/cluster' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/some-dashboard/cluster");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/some-dashboard/cluster");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/metrics/:dashboardNameAttr/node' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/some-dashboard/node");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/some-dashboard/node");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
     test("redirected to '/metrics/:${dashboardNameAttr}/cluster'", () => {
       navigateToPath("/metrics/some-dashboard/node");
@@ -201,10 +226,14 @@ describe("Routing to", () => {
   });
 
   describe("'/metrics/:dashboardNameAttr/node/:nodeIDAttr' path", () => {
-    test("routes to <NodeGraphs> component", () => {
-      navigateToPath("/metrics/some-dashboard/node/123");
-      screen.getByTestId("nodeGraphs");
-    });
+    test(
+      "routes to <NodeGraphs> component",
+      async () => {
+        navigateToPath("/metrics/some-dashboard/node/123");
+        await screen.findByTestId("nodeGraphs");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   {
@@ -342,33 +371,49 @@ describe("Routing to", () => {
     /* statement statistics */
   }
   describe("'/statements' path", () => {
-    test("redirects to '/sql-activity' statement tab", () => {
-      navigateToPath("/statements");
-      screen.getByText(SQL_ACTIVITY_HEADER, { selector: "h3" });
-      screen.getByRole("tab", { name: "Statements", selected: true });
-    });
+    test(
+      "redirects to '/sql-activity' statement tab",
+      async () => {
+        navigateToPath("/statements");
+        await screen.findByText(SQL_ACTIVITY_HEADER, { selector: "h3" });
+        await screen.findByRole("tab", { name: "Statements", selected: true });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/statements/:${appAttr}' path", () => {
-    test("routes to <StatementsPage> component", () => {
-      navigateToPath("/statements/%24+internal");
-      screen.getByText(SQL_ACTIVITY_HEADER, { selector: "h3" });
-      screen.getByRole("tab", { name: "Statements", selected: true });
-    });
+    test(
+      "routes to <StatementsPage> component",
+      async () => {
+        navigateToPath("/statements/%24+internal");
+        await screen.findByText(SQL_ACTIVITY_HEADER, { selector: "h3" });
+        await screen.findByRole("tab", { name: "Statements", selected: true });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/statements/:${appAttr}/:${statementAttr}' path", () => {
-    test("routes to <StatementDetails> component", () => {
-      navigateToPath("/statements/%24+internal/true");
-      screen.getByTestId("statementDetails");
-    });
+    test(
+      "routes to <StatementDetails> component",
+      async () => {
+        navigateToPath("/statements/%24+internal/true");
+        await screen.findByTestId("statementDetails");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/statements/:${implicitTxnAttr}/:${statementAttr}' path", () => {
-    test("routes to <StatementDetails> component", () => {
-      navigateToPath("/statements/implicit-txn-attr/statement-attr");
-      screen.getByTestId("statementDetails");
-    });
+    test(
+      "routes to <StatementDetails> component",
+      async () => {
+        navigateToPath("/statements/implicit-txn-attr/statement-attr");
+        await screen.findByTestId("statementDetails");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/statement' path", () => {
@@ -381,47 +426,84 @@ describe("Routing to", () => {
   });
 
   describe("'/statement/:${implicitTxnAttr}/:${statementAttr}' path", () => {
-    test("routes to <StatementDetails> component", () => {
-      navigateToPath("/statement/implicit-attr/statement-attr/");
-      screen.getByTestId("statementDetails");
-    });
+    test(
+      "routes to <StatementDetails> component",
+      async () => {
+        navigateToPath("/statement/implicit-attr/statement-attr/");
+        await screen.findByTestId("statementDetails");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/sql-activity?tab=Statements' path", () => {
-    test("routes to <StatementsPage> component", () => {
-      navigateToPath("/sql-activity?tab=Statements");
-      screen.getByRole("tab", { name: "Statements", selected: true });
-    });
+    test(
+      "routes to <StatementsPage> component",
+      async () => {
+        navigateToPath("/sql-activity?tab=Statements");
+        await screen.findByRole("tab", { name: "Statements", selected: true });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
-    test("routes to <StatementsPage> component with view=fingerprints", () => {
-      navigateToPath("/sql-activity?tab=Statements&view=fingerprints");
-      screen.getByRole("tab", { name: "Statements", selected: true });
-    });
+    test(
+      "routes to <StatementsPage> component with view=fingerprints",
+      async () => {
+        navigateToPath("/sql-activity?tab=Statements&view=fingerprints");
+        await screen.findByRole("tab", { name: "Statements", selected: true });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
-    test("routes to <ActivetStatementsView> component with view=active", () => {
-      navigateToPath("/sql-activity?tab=Statements&view=active");
-      screen.getByRole("tab", { name: "Statements", selected: true });
-    });
+    test(
+      "routes to <ActivetStatementsView> component with view=active",
+      async () => {
+        navigateToPath("/sql-activity?tab=Statements&view=active");
+        await screen.findByRole("tab", { name: "Statements", selected: true });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   {
     /* transactions statistics */
   }
   describe("'/sql-activity?tab=Transactions' path", () => {
-    test("routes to <TransactionsPage> component", () => {
-      navigateToPath("/sql-activity?tab=Transactions");
-      screen.getByRole("tab", { name: "Transactions", selected: true });
-    });
+    test(
+      "routes to <TransactionsPage> component",
+      async () => {
+        navigateToPath("/sql-activity?tab=Transactions");
+        await screen.findByRole("tab", {
+          name: "Transactions",
+          selected: true,
+        });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
-    test("routes to <TransactionsPage> component with view=fingerprints", () => {
-      navigateToPath("/sql-activity?tab=Transactions&view=fingerprints");
-      screen.getByRole("tab", { name: "Transactions", selected: true });
-    });
+    test(
+      "routes to <TransactionsPage> component with view=fingerprints",
+      async () => {
+        navigateToPath("/sql-activity?tab=Transactions&view=fingerprints");
+        await screen.findByRole("tab", {
+          name: "Transactions",
+          selected: true,
+        });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
 
-    test("routes to <ActiveTransactionsView> component with view=active", () => {
-      navigateToPath("/sql-activity?tab=Transactions&view=active");
-      screen.getByRole("tab", { name: "Transactions", selected: true });
-    });
+    test(
+      "routes to <ActiveTransactionsView> component with view=active",
+      async () => {
+        navigateToPath("/sql-activity?tab=Transactions&view=active");
+        await screen.findByRole("tab", {
+          name: "Transactions",
+          selected: true,
+        });
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   describe("'/transaction/:aggregated_ts/:txn_fingerprint_id' path", () => {
@@ -505,10 +587,14 @@ describe("Routing to", () => {
   });
 
   describe("'/debug/tracez/node/:nodeID/snapshot/:snapshotID' path", () => {
-    test("routes to <SnapshotPage> component", () => {
-      navigateToPath("/debug/tracez/node/1/snapshot/12345");
-      screen.getByTestId("snapshotPage");
-    });
+    test(
+      "routes to <SnapshotPage> component",
+      async () => {
+        navigateToPath("/debug/tracez/node/1/snapshot/12345");
+        await screen.findByTestId("snapshotPage");
+      },
+      LAZY_ROUTE_TEST_TIMEOUT,
+    );
   });
 
   {

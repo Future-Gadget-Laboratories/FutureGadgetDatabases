@@ -81,6 +81,7 @@ module.exports = (env, argv) => {
     entry: [ "./src/index.tsx"],
     output: {
       filename: "bundle.js",
+      chunkFilename: "[name].chunk.js",
       path: path.resolve(env.output || `../../dist${env.dist}`, "assets"),
     },
 
@@ -232,6 +233,8 @@ module.exports = (env, argv) => {
     },
 
     optimization: {
+      // Keep async output names fixed for the Bazel asset manifest.
+      splitChunks: false,
       minimizer: [
         new ESBuildMinifyPlugin({
           target: "es6",
