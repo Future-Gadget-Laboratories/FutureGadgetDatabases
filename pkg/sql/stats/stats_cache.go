@@ -631,7 +631,11 @@ func NewTableStatisticProto(
 	columnIDs := datums[columnIDsIndex].(*tree.DArray)
 	res.ColumnIDs = make([]descpb.ColumnID, len(columnIDs.Array))
 	for i, d := range columnIDs.Array {
-		res.ColumnIDs[i] = descpb.ColumnID((int32)(*d.(*tree.DInt)))
+		id, ok := d.(*tree.DInt)
+		if !ok || id == nil {
+			return nil, errors.Errorf("columnIDs element %d returned from table statistics lookup is not an integer", i)
+		}
+		res.ColumnIDs[i] = descpb.ColumnID((int32)(*id))
 	}
 	if datums[nameIndex] != tree.DNull {
 		res.Name = string(*datums[nameIndex].(*tree.DString))
@@ -706,6 +710,12 @@ func (sc *TableStatisticsCache) parseStats(
 // DecodeHistogramBuckets decodes encoded HistogramData in tabStat and writes
 // the resulting buckets into tabStat.Histogram.
 func DecodeHistogramBuckets(tabStat *TableStatistic) error {
+	if tabStat.HistogramData == nil {
+		return errors.New("cannot decode histogram: missing histogram data")
+	}
+	if len(tabStat.HistogramData.Buckets) > 0 && tabStat.HistogramData.ColumnType == nil {
+		return errors.New("cannot decode histogram: missing column type")
+	}
 	var offset int
 	if tabStat.NullCount > 0 {
 		// A bucket for NULL is not persisted, but we create a fake one to

@@ -73,6 +73,8 @@ go_test(
     srcs = [
         "automatic_stats_manual_test.go",
         "automatic_stats_test.go",
+        "corrupt_stats_refresh_test.go",
+        "corrupt_stats_repro_test.go",
         "create_stats_job_test.go",
         "delete_stats_test.go",
         "forecast_test.go",
