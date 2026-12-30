@@ -19,14 +19,14 @@
   height 282px;
   overflow-y: auto;
   white-space pre-wrap
-  background-color $colors--neutral-10
+  background-color var(--fgdb-color-neutral-10)
   .table-target
-    color $popover-border-color
+    color var(--fgdb-color-popover-border)
     &:hover
       text-decoration underline
 
 .sql-highlight:global(.hljs)
-  color $colors--neutral-2
+  color var(--fgdb-color-neutral-2)
   overflow-x auto
   font-family SFMono-Semibold
   font-size 14px
@@ -36,17 +36,17 @@
   :global(.hljs-label)
     padding-left 8px
   :global(.hljs-keyword)
-    color $colors--functional-purple-1
+    color var(--fgdb-color-functional-purple-1)
 
   :global(.hljs-string)
   :global(.hljs-built_in)
-    color $colors--functional-orange-3
+    color var(--fgdb-color-functional-orange-3)
 
 :global(.ant-tooltip):global(.hljs)
   :global(.ant-tooltip-content)
     width 535px
   :global(.ant-tooltip-inner), .sql-highlight:global(.hljs)
-    background-color $colors--neutral-8
+    background-color var(--fgdb-color-neutral-8)
   :global(.ant-tooltip-inner)
     padding 8px
   .sql-highlight:global(.hljs)
@@ -56,5 +56,5 @@
 .highlight-divider
   width 100%
   height 1px
-  border-bottom 1px dashed $colors--neutral-6
+  border-bottom 1px dashed var(--fgdb-color-neutral-6)
   margin 15px 0
