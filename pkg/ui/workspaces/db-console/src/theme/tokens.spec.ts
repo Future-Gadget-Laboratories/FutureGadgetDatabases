@@ -107,7 +107,12 @@ test("tokens match the light palette", () => {
     /--fgdb-color-([\w-]+)\s*:\s*([^;\s]+)\s*;/g,
   );
   expect(variables.size).toBeGreaterThan(0);
-  expect(Array.from(tokens.keys()).sort((a, b) => a.localeCompare(b))).toEqual(
+  // db-console-only tokens have no cluster-ui palette variable, so they are allowed in :root.
+  const consoleOnly = new Set(["on-dark", "on-dark-muted", "muted-label"]);
+  const paletteTokens = Array.from(tokens.keys()).filter(
+    name => !consoleOnly.has(name),
+  );
+  expect(paletteTokens.sort((a, b) => a.localeCompare(b))).toEqual(
     Array.from(new Set(Array.from(variables.keys(), tokenName))).sort((a, b) =>
       a.localeCompare(b),
     ),

@@ -107,6 +107,9 @@
   --fgdb-color-chip-lightblue: var(--fgdb-color-primary-blue-1);
   --fgdb-color-chip-yellow: var(--fgdb-color-functional-orange-1);
   --fgdb-color-chip-red: var(--fgdb-color-functional-red-1);
+  --fgdb-color-on-dark: #ffffff;
+  --fgdb-color-on-dark-muted: #e7ecf3;
+  --fgdb-color-muted-label: #c0c6d9;
 }
 
 [data-theme="dark"] {
@@ -213,4 +216,25 @@
   --fgdb-color-chip-lightblue: var(--fgdb-color-primary-blue-1);
   --fgdb-color-chip-yellow: var(--fgdb-color-functional-orange-1);
   --fgdb-color-chip-red: var(--fgdb-color-functional-red-1);
+  --fgdb-color-on-dark: #ffffff;
+  --fgdb-color-on-dark-muted: #e7ecf3;
+  --fgdb-color-muted-label: #aeb8cc;
+}
+
+/* Dark-only overrides for global selectors with fixed light colours.
+   Module (*.module.styl) selectors are hashed and are not listed here. */
+[data-theme="dark"] .numeric-stats-table__row--summary {
+  color: var(--fgdb-color-neutral-7);
+}
+
+[data-theme="dark"] .debug-annotation__value {
+  color: var(--fgdb-color-neutral-7);
+}
+
+[data-theme="dark"] .nvtooltip {
+  background: var(--fgdb-color-neutral-2) !important;
+}
+
+[data-theme="dark"] .ant-tooltip:not(.preset-black):not(.Chip--tooltip) .ant-tooltip-inner {
+  color: var(--fgdb-color-neutral-0);
 }
