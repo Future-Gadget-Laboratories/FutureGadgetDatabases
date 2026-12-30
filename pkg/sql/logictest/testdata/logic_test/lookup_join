@@ -1678,3 +1678,132 @@ query ITT
 SELECT l.k, r.s, r.v FROM par202_l l INNER LOOKUP JOIN par202_comp@v_idx r ON r.k = l.k AND r.s = 'abcdef'
 ----
 1  abcdef  abc
+
+# Regression tests for PAR-202 part b.
+#
+# A lookup join must return the same rows as a hash join when the lookup index
+# contains a computed column whose expression can give different results for
+# values that compare equal, such as 2.0 and 2.00 or -0.0 and 0.0.
+#
+# The computed column cannot be used as a lookup column in these cases. There is
+# no lookup join into an index that starts with the computed column, so the
+# LOOKUP hint results in an error. An index that starts with the join column can
+# still be used, with only the join column as a lookup column.
+
+statement ok
+CREATE TABLE par202b_l_dec (d DECIMAL PRIMARY KEY);
+INSERT INTO par202b_l_dec VALUES (2.0);
+CREATE TABLE par202b_r_dec (d DECIMAL PRIMARY KEY, s STRING NOT NULL AS (d::STRING) STORED, INDEX (s, d), INDEX (d, s));
+INSERT INTO par202b_r_dec (d) VALUES (2.00)
+
+statement error pgcode XXUUU could not produce a query plan conforming to the LOOKUP JOIN hint
+SELECT l.d, r.d FROM par202b_l_dec l INNER LOOKUP JOIN par202b_r_dec@par202b_r_dec_s_d_idx r ON l.d = r.d
+
+query RR
+SELECT l.d, r.d FROM par202b_l_dec l INNER LOOKUP JOIN par202b_r_dec@par202b_r_dec_d_s_idx r ON l.d = r.d
+----
+2.0  2.00
+
+query RR
+SELECT l.d, r.d FROM par202b_l_dec l INNER JOIN par202b_r_dec@par202b_r_dec_s_d_idx r ON l.d = r.d
+----
+2.0  2.00
+
+query RR
+SELECT l.d, r.d FROM par202b_l_dec l INNER HASH JOIN par202b_r_dec r ON l.d = r.d
+----
+2.0  2.00
+
+statement ok
+CREATE TABLE par202b_l_flt (f FLOAT8 PRIMARY KEY);
+INSERT INTO par202b_l_flt VALUES (-0.0);
+CREATE TABLE par202b_r_flt (f FLOAT8 PRIMARY KEY, s STRING NOT NULL AS (f::DECIMAL::STRING) STORED, INDEX (s, f), INDEX (f, s));
+INSERT INTO par202b_r_flt (f) VALUES (0.0)
+
+statement error pgcode XXUUU could not produce a query plan conforming to the LOOKUP JOIN hint
+SELECT l.f, r.f FROM par202b_l_flt l INNER LOOKUP JOIN par202b_r_flt@par202b_r_flt_s_f_idx r ON l.f = r.f
+
+query RR
+SELECT l.f, r.f FROM par202b_l_flt l INNER LOOKUP JOIN par202b_r_flt@par202b_r_flt_f_s_idx r ON l.f = r.f
+----
+-0  0
+
+query RR
+SELECT l.f, r.f FROM par202b_l_flt l INNER JOIN par202b_r_flt@par202b_r_flt_s_f_idx r ON l.f = r.f
+----
+-0  0
+
+query RR
+SELECT l.f, r.f FROM par202b_l_flt l INNER HASH JOIN par202b_r_flt r ON l.f = r.f
+----
+-0  0
+
+# Collated strings are also composite.
+statement ok
+CREATE TABLE par202b_l_col (c STRING COLLATE en_u_ks_level1 PRIMARY KEY);
+INSERT INTO par202b_l_col VALUES ('foo' COLLATE en_u_ks_level1);
+CREATE TABLE par202b_r_col (c STRING COLLATE en_u_ks_level1 PRIMARY KEY, s STRING NOT NULL AS (c::STRING) STORED, INDEX (c, s));
+INSERT INTO par202b_r_col (c) VALUES ('FOO' COLLATE en_u_ks_level1)
+
+query TT
+SELECT l.c, r.c FROM par202b_l_col l INNER LOOKUP JOIN par202b_r_col@par202b_r_col_c_s_idx r ON l.c = r.c
+----
+foo  FOO
+
+query TT
+SELECT l.c, r.c FROM par202b_l_col l INNER HASH JOIN par202b_r_col r ON l.c = r.c
+----
+foo  FOO
+
+# Guard: a join between OID and REGCLASS returns the matching row when the
+# lookup index contains a computed column derived from the REGCLASS column, the
+# same as a hash join. The types are equivalent but not identical, so the
+# computed column is not used as a lookup column. OID and REGCLASS values print
+# as numbers here.
+statement ok
+CREATE TABLE par202b_l_oid (o OID PRIMARY KEY);
+INSERT INTO par202b_l_oid SELECT 'pg_class'::REGCLASS::OID;
+CREATE TABLE par202b_r_reg (rc REGCLASS PRIMARY KEY, s STRING NOT NULL AS (rc::OID::STRING) STORED, INDEX (s, rc), INDEX (rc, s));
+INSERT INTO par202b_r_reg (rc) VALUES ('pg_class')
+
+statement error pgcode XXUUU could not produce a query plan conforming to the LOOKUP JOIN hint
+SELECT l.o, r.rc FROM par202b_l_oid l INNER LOOKUP JOIN par202b_r_reg@par202b_r_reg_s_rc_idx r ON l.o = r.rc
+
+query OO
+SELECT l.o, r.rc FROM par202b_l_oid l INNER LOOKUP JOIN par202b_r_reg@par202b_r_reg_rc_s_idx r ON l.o = r.rc
+----
+4294967097  4294967097
+
+query OO
+SELECT l.o, r.rc FROM par202b_l_oid l INNER JOIN par202b_r_reg@par202b_r_reg_s_rc_idx r ON l.o = r.rc
+----
+4294967097  4294967097
+
+query OO
+SELECT l.o, r.rc FROM par202b_l_oid l INNER HASH JOIN par202b_r_reg r ON l.o = r.rc
+----
+4294967097  4294967097
+
+# Control: the computed column is still used as a lookup column when equal
+# values always produce equal computed values. These queries can only be planned
+# if it is, because the only index that can be used starts with the computed
+# column.
+statement ok
+CREATE TABLE par202b_l_int (a INT PRIMARY KEY);
+INSERT INTO par202b_l_int VALUES (1), (2);
+CREATE TABLE par202b_r_int (b INT PRIMARY KEY, c INT NOT NULL AS (b + 1) STORED, INDEX (c, b));
+INSERT INTO par202b_r_int (b) VALUES (2), (3)
+
+query II
+SELECT l.a, r.b FROM par202b_l_int l INNER LOOKUP JOIN par202b_r_int@par202b_r_int_c_b_idx r ON l.a = r.b
+----
+2  2
+
+statement ok
+CREATE TABLE par202b_r_dec_plus (d DECIMAL PRIMARY KEY, c DECIMAL NOT NULL AS (d + 1) STORED, INDEX (c, d));
+INSERT INTO par202b_r_dec_plus (d) VALUES (2.00)
+
+query RR
+SELECT l.d, r.d FROM par202b_l_dec l INNER LOOKUP JOIN par202b_r_dec_plus@par202b_r_dec_plus_c_d_idx r ON l.d = r.d
+----
+2.0  2.00
