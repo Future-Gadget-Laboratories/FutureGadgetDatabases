@@ -152,73 +152,113 @@ func TestVerifyAndRestoreReportOldArrayCasts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := writeArrayBackup(t, tc.cast)
-			loc, err := parseLocation(src, "", "", "", "", "auto")
-			if err != nil {
-				t.Fatal(err)
-			}
-			res, err := runVerify(context.Background(), loc, loc.String())
-			if err != nil || !res.OK || (len(res.Warnings) == 1) != tc.want {
-				t.Fatalf("verify = %+v, %v", res, err)
-			}
-			stdout := captureStdout(t, func() {
-				if code := cmdVerify([]string{"--src", src}); code != 0 {
-					t.Errorf("verify exit %d", code)
-				}
-			})
-			if strings.Contains(stdout, "warning: app.public.t column c") != tc.want {
-				t.Fatalf("verify output:\n%s", stdout)
-			}
-
-			// verify --json carries the warning under "warnings".
-			stdout = captureStdout(t, func() {
-				if code := cmdVerify([]string{"--src", src, "--json"}); code != 0 {
-					t.Errorf("verify --json exit %d", code)
-				}
-			})
-			var verifyJSON VerifyResult
-			if err := json.Unmarshal([]byte(stdout), &verifyJSON); err != nil {
-				t.Fatalf("verify --json: %v\n%s", err, stdout)
-			}
-			if !verifyJSON.OK || hasOldCastWarning(verifyJSON.Warnings) != tc.want {
-				t.Fatalf("verify --json = %+v", verifyJSON)
-			}
-
-			// Each restore form logs the warning to stderr before the connection
-			// fails. The JSON forms also carry it under "warnings" in the failed
-			// result. A closed port makes every form exit 1.
-			for _, mode := range []struct {
-				name    string
-				extra   []string
-				jsonOut bool
-			}{
-				{name: "restore"},
-				{name: "restore_json", extra: []string{"--json"}, jsonOut: true},
-				{name: "plan", extra: []string{"--plan"}},
-				{name: "plan_json", extra: []string{"--plan", "--json"}, jsonOut: true},
-			} {
-				t.Run(mode.name, func(t *testing.T) {
-					args := append([]string{"--url", closedURL(t), "--src", src}, mode.extra...)
-					code, stdout, stderr := capturePlan(t, args)
-					if code != 1 {
-						t.Fatalf("exit %d, want 1\n%s", code, stderr)
-					}
-					if strings.Contains(stderr, "warning: app.public.t column c") != tc.want {
-						t.Fatalf("stderr:\n%s", stderr)
-					}
-					if !mode.jsonOut {
-						return
-					}
-					var res RestoreResult
-					if err := json.Unmarshal([]byte(stdout), &res); err != nil {
-						t.Fatalf("json: %v\n%s", err, stdout)
-					}
-					if res.OK || hasOldCastWarning(res.Warnings) != tc.want {
-						t.Fatalf("result = %+v", res)
-					}
-				})
-			}
+			checkVerifyOldCasts(t, src, tc.want)
+			checkRestoreOldCasts(t, src, tc.want)
 		})
 	}
+}
+
+// checkVerifyOldCasts checks the warning from runVerify, the human verify
+// output, and verify --json.
+func checkVerifyOldCasts(t *testing.T, src string, want bool) {
+	t.Helper()
+	loc, err := parseLocation(src, "", "", "", "", "auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := runVerify(context.Background(), loc, loc.String())
+	if err != nil || !res.OK || (len(res.Warnings) == 1) != want {
+		t.Fatalf("verify = %+v, %v", res, err)
+	}
+	stdout := captureStdout(t, func() {
+		if code := cmdVerify([]string{"--src", src}); code != 0 {
+			t.Errorf("verify exit %d", code)
+		}
+	})
+	if strings.Contains(stdout, "warning: app.public.t column c") != want {
+		t.Fatalf("verify output:\n%s", stdout)
+	}
+	checkVerifyJSON(t, src, want)
+}
+
+// checkVerifyJSON checks verify --json, which carries the warning under
+// "warnings".
+func checkVerifyJSON(t *testing.T, src string, want bool) {
+	t.Helper()
+	stdout := captureStdout(t, func() {
+		if code := cmdVerify([]string{"--src", src, "--json"}); code != 0 {
+			t.Errorf("verify --json exit %d", code)
+		}
+	})
+	var verifyJSON VerifyResult
+	if err := json.Unmarshal([]byte(stdout), &verifyJSON); err != nil {
+		t.Fatalf("verify --json: %v\n%s", err, stdout)
+	}
+	if !verifyJSON.OK || hasOldCastWarning(jsonWarnings(t, stdout)) != want {
+		t.Fatalf("verify --json = %+v\n%s", verifyJSON, stdout)
+	}
+}
+
+// checkRestoreOldCasts runs each restore form on the backup. Each form logs
+// the warning to stderr before the connection fails. A closed port makes every
+// form exit 1.
+func checkRestoreOldCasts(t *testing.T, src string, want bool) {
+	t.Helper()
+	for _, mode := range []struct {
+		name    string
+		extra   []string
+		jsonOut bool
+	}{
+		{name: "restore"},
+		{name: "restore_json", extra: []string{"--json"}, jsonOut: true},
+		{name: "plan", extra: []string{"--plan"}},
+		{name: "plan_json", extra: []string{"--plan", "--json"}, jsonOut: true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			checkRestoreForm(t, src, mode.extra, mode.jsonOut, want)
+		})
+	}
+}
+
+// checkRestoreForm runs one restore form against a closed port and checks the
+// stderr warning. For JSON forms it also checks "warnings" in the failed result.
+func checkRestoreForm(t *testing.T, src string, extra []string, jsonOut, want bool) {
+	t.Helper()
+	args := append([]string{"--url", closedURL(t), "--src", src}, extra...)
+	code, stdout, stderr := capturePlan(t, args)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1\n%s", code, stderr)
+	}
+	if strings.Contains(stderr, "warning: app.public.t column c") != want {
+		t.Fatalf("stderr:\n%s", stderr)
+	}
+	if !jsonOut {
+		return
+	}
+	var res RestoreResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("json: %v\n%s", err, stdout)
+	}
+	if res.OK || hasOldCastWarning(jsonWarnings(t, stdout)) != want {
+		t.Fatalf("result = %+v\n%s", res, stdout)
+	}
+}
+
+// jsonWarnings returns the "warnings" array of a JSON object. It reads the raw
+// key, so a renamed JSON tag leaves the list empty and the callers fail.
+func jsonWarnings(t *testing.T, body string) []string {
+	t.Helper()
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &obj); err != nil {
+		t.Fatalf("json object: %v\n%s", err, body)
+	}
+	var warnings []string
+	if raw, ok := obj["warnings"]; ok {
+		if err := json.Unmarshal(raw, &warnings); err != nil {
+			t.Fatalf("warnings: %v\n%s", err, body)
+		}
+	}
+	return warnings
 }
 
 // hasOldCastWarning reports whether warnings name the app.public.t column c
