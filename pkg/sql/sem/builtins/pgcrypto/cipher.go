@@ -13,6 +13,25 @@ import (
 	"github.com/cockroachdb/cockroach/pkg/sql/pgwire/pgerror"
 )
 
+// SQL function names and failure text. Unknown cipher types stay SQLSTATE
+// 22023. Encrypt and decrypt failures use SQLSTATE 39000. The text does not
+// include key, plaintext, or ciphertext bytes. Key-length errors are unchanged.
+// See docs/fgdb/features/pgcrypto.md.
+const (
+	fnEncrypt   = "encrypt"
+	fnEncryptIV = "encrypt_iv"
+	fnDecrypt   = "decrypt"
+	fnDecryptIV = "decrypt_iv"
+
+	// noSuchCipherFmt echoes the type verbatim, matching the PostgreSQL 16.15 capture.
+	noSuchCipherFmt = "Cannot use \"%s\": No such cipher algorithm"
+	// encryptFailedFmt and decryptFailedFmt are the PostgreSQL 16.15 SQLSTATE 39000 texts.
+	encryptFailedFmt = "%s error: Encryption failed"
+	decryptFailedFmt = "%s error: Decryption failed"
+	// invalidKeyLenFmt stays the FGDb key-length text. PostgreSQL accepts other lengths.
+	invalidKeyLenFmt = "invalid AES key length %d: key must be 1 to 32 bytes"
+)
+
 // cipherSpec is the parsed form of a cipher type string of the form
 // <algorithm>[-<mode>][/pad:<padding>]. Only aes-cbc is implemented.
 type cipherSpec struct {
@@ -49,11 +68,7 @@ func normalizeAESKey(key []byte) ([]byte, error) {
 	var size int
 	switch {
 	case len(key) == 0 || len(key) > 32:
-		return nil, pgerror.Newf(
-			pgcode.InvalidParameterValue,
-			"invalid AES key length %d: key must be 1 to 32 bytes",
-			len(key),
-		)
+		return nil, pgerror.Newf(pgcode.InvalidParameterValue, invalidKeyLenFmt, len(key))
 	case len(key) <= 16:
 		size = 16
 	case len(key) <= 24:
@@ -109,26 +124,39 @@ func pkcs7Pad(data []byte) []byte {
 
 // pkcs7Unpad removes PKCS#7 padding. The padding check does not short-circuit
 // on the first mismatched byte.
-func pkcs7Unpad(data []byte) ([]byte, error) {
+func pkcs7Unpad(data []byte, builtin string) ([]byte, error) {
+	if invalidPKCS7Padding(data) {
+		return nil, decryptionFailedError(builtin)
+	}
+	n := int(data[len(data)-1])
+	return data[:len(data)-n], nil
+}
+
+// invalidPKCS7Padding reports whether data lacks a well-formed PKCS#7 trailer.
+// The byte scan does not return on the first mismatch.
+func invalidPKCS7Padding(data []byte) bool {
 	if len(data) == 0 {
-		return nil, errCorruptOrWrongKey()
+		return true
 	}
 	n := int(data[len(data)-1])
 	if n == 0 || n > aes.BlockSize || n > len(data) {
-		return nil, errCorruptOrWrongKey()
+		return true
 	}
 	var diff byte
 	for _, b := range data[len(data)-n:] {
 		diff |= b ^ byte(n)
 	}
-	if diff != 0 {
-		return nil, errCorruptOrWrongKey()
-	}
-	return data[:len(data)-n], nil
+	return diff != 0
 }
 
 // encryptData encrypts data with AES-CBC. A nil iv means the all-zero IV.
 func encryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
+	return encryptNamed(fnEncrypt, data, key, iv, cipherType)
+}
+
+// encryptNamed encrypts data with AES-CBC. builtin selects the SQLSTATE 39000
+// message when pad:none cannot cover the input. See docs/fgdb/features/pgcrypto.md.
+func encryptNamed(builtin string, data, key, iv []byte, cipherType string) ([]byte, error) {
 	spec, err := parseCipherType(cipherType)
 	if err != nil {
 		return nil, err
@@ -137,7 +165,7 @@ func encryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
 	if spec.pkcs {
 		plaintext = pkcs7Pad(data)
 	} else if len(data)%aes.BlockSize != 0 {
-		return nil, unalignedDataError(len(data))
+		return nil, encryptionFailedError(builtin)
 	}
 	mode, err := newAESCBC(key, iv, false /* decrypt */)
 	if err != nil {
@@ -152,12 +180,18 @@ func encryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
 // Note that CBC without a MAC is malleable; this matches the PostgreSQL raw
 // cipher functions and does not authenticate the ciphertext.
 func decryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
+	return decryptNamed(fnDecrypt, data, key, iv, cipherType)
+}
+
+// decryptNamed decrypts data with AES-CBC. builtin selects the SQLSTATE 39000
+// message for alignment and PKCS#7 failures. See docs/fgdb/features/pgcrypto.md.
+func decryptNamed(builtin string, data, key, iv []byte, cipherType string) ([]byte, error) {
 	spec, err := parseCipherType(cipherType)
 	if err != nil {
 		return nil, err
 	}
 	if len(data)%aes.BlockSize != 0 {
-		return nil, unalignedDataError(len(data))
+		return nil, decryptionFailedError(builtin)
 	}
 	mode, err := newAESCBC(key, iv, true /* decrypt */)
 	if err != nil {
@@ -166,7 +200,7 @@ func decryptData(data, key, iv []byte, cipherType string) ([]byte, error) {
 	out := make([]byte, len(data))
 	mode.CryptBlocks(out, data)
 	if spec.pkcs {
-		return pkcs7Unpad(out)
+		return pkcs7Unpad(out, builtin)
 	}
 	return out, nil
 }
@@ -182,31 +216,17 @@ func cipherCCLRequiredError(builtin string) error {
 }
 
 // unsupportedCipherTypeError is returned for any cipher type outside the
-// supported grammar.
+// supported grammar. SQLSTATE 22023. The type is echoed verbatim.
 func unsupportedCipherTypeError(cipherType string) error {
-	return pgerror.Newf(
-		pgcode.InvalidParameterValue,
-		"cipher type %q is not supported",
-		cipherType,
-	)
+	return pgerror.Newf(pgcode.InvalidParameterValue, noSuchCipherFmt, cipherType)
 }
 
-// unalignedDataError is returned when data is not a multiple of the AES block
-// size and no padding is applied.
-func unalignedDataError(n int) error {
-	return pgerror.Newf(
-		pgcode.InvalidParameterValue,
-		"data length %d is not a multiple of the AES block size 16",
-		n,
-	)
+// encryptionFailedError is the SQLSTATE 39000 encrypt or encrypt_iv failure.
+func encryptionFailedError(builtin string) error {
+	return pgerror.Newf(pgcode.ExternalRoutineInvocationException, encryptFailedFmt, builtin)
 }
 
-// errCorruptOrWrongKey is returned when PKCS#7 padding is invalid after
-// decryption, which usually means the key or IV is wrong or the data is
-// corrupt.
-func errCorruptOrWrongKey() error {
-	return pgerror.New(
-		pgcode.InvalidParameterValue,
-		"wrong key or corrupt data",
-	)
+// decryptionFailedError is the SQLSTATE 39000 decrypt or decrypt_iv failure.
+func decryptionFailedError(builtin string) error {
+	return pgerror.Newf(pgcode.ExternalRoutineInvocationException, decryptFailedFmt, builtin)
 }

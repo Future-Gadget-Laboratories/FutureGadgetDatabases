@@ -1,0 +1,7 @@
+# Captured 2026-12-09 from PostgreSQL 16.15.
+# Capture date: 2026-12-09
+# Server: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# Success ciphertexts for inputs FGDb already accepts. Error rows stay in pg16-oracle.tsv.
+case-name	description	expected-hex
+short_iv	encrypt_iv of abc with key "key", an 8-byte zero IV, and type aes	db5f149a7caf0cd275ca18c203a212c9
+key17	encrypt of abc with 17 bytes of 0x41 and type aes	d39e26c48103528e0a5d9303c35820dc

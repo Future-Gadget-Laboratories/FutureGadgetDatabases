@@ -24,28 +24,28 @@ import (
 
 var Decrypt = func(_ context.Context, evalCtx *eval.Context, data []byte, key []byte, cipherType string) ([]byte, error) {
 	if !cipherEnabled(evalCtx) {
-		return nil, cipherCCLRequiredError("decrypt")
+		return nil, cipherCCLRequiredError(fnDecrypt)
 	}
-	return decryptData(data, key, nil, cipherType)
+	return decryptNamed(fnDecrypt, data, key, nil, cipherType)
 }
 
 var DecryptIV = func(_ context.Context, evalCtx *eval.Context, data []byte, key []byte, iv []byte, cipherType string) ([]byte, error) {
 	if !cipherEnabled(evalCtx) {
-		return nil, cipherCCLRequiredError("decrypt_iv")
+		return nil, cipherCCLRequiredError(fnDecryptIV)
 	}
-	return decryptData(data, key, iv, cipherType)
+	return decryptNamed(fnDecryptIV, data, key, iv, cipherType)
 }
 
 var Encrypt = func(_ context.Context, evalCtx *eval.Context, data []byte, key []byte, cipherType string) ([]byte, error) {
 	if !cipherEnabled(evalCtx) {
-		return nil, cipherCCLRequiredError("encrypt")
+		return nil, cipherCCLRequiredError(fnEncrypt)
 	}
-	return encryptData(data, key, nil, cipherType)
+	return encryptNamed(fnEncrypt, data, key, nil, cipherType)
 }
 
 var EncryptIV = func(_ context.Context, evalCtx *eval.Context, data []byte, key []byte, iv []byte, cipherType string) ([]byte, error) {
 	if !cipherEnabled(evalCtx) {
-		return nil, cipherCCLRequiredError("encrypt_iv")
+		return nil, cipherCCLRequiredError(fnEncryptIV)
 	}
-	return encryptData(data, key, iv, cipherType)
+	return encryptNamed(fnEncryptIV, data, key, iv, cipherType)
 }

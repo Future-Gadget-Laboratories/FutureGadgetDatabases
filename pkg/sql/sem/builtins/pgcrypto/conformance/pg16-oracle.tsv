@@ -1,0 +1,21 @@
+# Capture date: 2026-12-09
+# Server: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+# Black-box psql VERBOSITY verbose against contrib/pgcrypto. ERROR lines are paired to cases.sql by the cases.sql line number.
+# Error cases only. Success-path observations are in docs/fgdb/features/pgcrypto.md.
+# alt_key "-" calls func on data. Any other alt_key encrypts data with key, type, and iv, then calls func with alt_key.
+# iv_hex "-" is a nil IV. data is literal text unless it starts with hex:.
+id	func	type	key	alt_key	iv_hex	data	sqlstate	message	sql
+enc_unsupported_type	encrypt	foo	key	-	-	abc	22023	Cannot use "foo": No such cipher algorithm	SELECT encrypt('abc'::bytea, 'key'::bytea, 'foo')
+enc_unaligned_nopad	encrypt	aes/pad:none	key	-	-	abc	39000	encrypt error: Encryption failed	SELECT encrypt('abc'::bytea, 'key'::bytea, 'aes/pad:none')
+dec_unaligned_nopad	decrypt	aes/pad:none	key	-	-	abc	39000	decrypt error: Decryption failed	SELECT decrypt('abc'::bytea, 'key'::bytea, 'aes/pad:none')
+dec_unaligned_pkcs	decrypt	aes	key	-	-	abc	39000	decrypt error: Decryption failed	SELECT decrypt('abc'::bytea, 'key'::bytea, 'aes')
+dec_wrong_key	decrypt	aes	key1	key2	-	hello world	39000	decrypt error: Decryption failed	SELECT decrypt(encrypt('hello world'::bytea,'key1'::bytea,'aes'),'key2'::bytea,'aes')
+dec_bad_padding	decrypt	aes	key	-	-	hex:00000000000000000000000000000000	39000	decrypt error: Decryption failed	SELECT decrypt(decode(repeat('00',16),'hex'),'key'::bytea,'aes')
+dec_unsupported_type	decrypt	foo	key	-	-	abc	22023	Cannot use "foo": No such cipher algorithm	SELECT decrypt('abc'::bytea, 'key'::bytea, 'foo')
+enc_iv_unsupported_type	encrypt_iv	foo	key	-	00000000000000000000000000000000	abc	22023	Cannot use "foo": No such cipher algorithm	SELECT encrypt_iv('abc'::bytea,'key'::bytea,decode(repeat('00',16),'hex'),'foo')
+enc_iv_unaligned_nopad	encrypt_iv	aes/pad:none	key	-	00000000000000000000000000000000	abc	39000	encrypt_iv error: Encryption failed	SELECT encrypt_iv('abc'::bytea,'key'::bytea,decode(repeat('00',16),'hex'),'aes/pad:none')
+dec_iv_unaligned_nopad	decrypt_iv	aes/pad:none	key	-	00000000000000000000000000000000	abc	39000	decrypt_iv error: Decryption failed	SELECT decrypt_iv('abc'::bytea,'key'::bytea,decode(repeat('00',16),'hex'),'aes/pad:none')
+dec_iv_wrong_key	decrypt_iv	aes	key1	key2	00000000000000000000000000000000	hello world	39000	decrypt_iv error: Decryption failed	SELECT decrypt_iv(encrypt_iv('hello world'::bytea,'key1'::bytea,decode(repeat('00',16),'hex'),'aes'),'key2'::bytea,decode(repeat('00',16),'hex'),'aes')
+dec_iv_unsupported_type	decrypt_iv	foo	key	-	00000000000000000000000000000000	abc	22023	Cannot use "foo": No such cipher algorithm	SELECT decrypt_iv('abc'::bytea,'key'::bytea,decode(repeat('00',16),'hex'),'foo')
+enc_empty_type	encrypt		key	-	-	abc	22023	Cannot use "": No such cipher algorithm	SELECT encrypt('abc'::bytea,'key'::bytea,'')
+enc_bad_pad_option	encrypt	aes/pad:zero	key	-	-	abc	22023	Cannot use "aes/pad:zero": No such cipher algorithm	SELECT encrypt('abc'::bytea,'key'::bytea,'aes/pad:zero')

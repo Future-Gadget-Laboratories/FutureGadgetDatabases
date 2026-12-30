@@ -355,12 +355,16 @@ func cryptMD5(password, salt []byte) ([]byte, error) {
 	// can be less than 8 characters (including none) even though gen_salt outputs 8
 	randomSalt := salt[3:]
 
+	// md5-crypt is required for pgcrypto crypt('md5') compatibility; it does not protect new secrets.
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-md5
 	md5_1 := md5.New()
 
 	md5_1.Write(password)
 	md5_1.Write(header)
 	md5_1.Write(randomSalt)
 
+	// md5-crypt is required for pgcrypto crypt('md5') compatibility; it does not protect new secrets.
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-md5
 	md5_2 := md5.New()
 	md5_2.Write(password)
 	md5_2.Write(randomSalt)
@@ -381,6 +385,8 @@ func cryptMD5(password, salt []byte) ([]byte, error) {
 	final := md5_1.Sum(nil)
 
 	for i := 0; i < md5Rounds; i++ {
+		// md5-crypt is required for pgcrypto crypt('md5') compatibility; it does not protect new secrets.
+		// nosemgrep: go.lang.security.audit.crypto.use_of_weak_crypto.use-of-md5
 		md5_3 := md5.New()
 		if i%2 == 0 {
 			md5_3.Write(final)
