@@ -25,6 +25,7 @@ import {
 } from "src/redux/nodes";
 import { AdminUIState } from "src/redux/state";
 import LoginIndicator from "src/views/app/components/loginIndicator";
+import ThemeToggle from "src/theme/ThemeToggle";
 import {
   GlobalNavigation,
   CockroachLabsLockupIcon,
@@ -86,6 +87,7 @@ class Layout extends React.Component<LayoutProps & RouteComponentProps> {
               </Left>
               <Right>
                 <LoginIndicator />
+                <ThemeToggle />
               </Right>
             </GlobalNavigation>
           </div>

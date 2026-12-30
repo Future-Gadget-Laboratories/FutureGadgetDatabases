@@ -50,3 +50,7 @@
     margin-left: 8px;
   }
 }
+
+:global([data-theme="dark"]) .popup-content .return-to-preset-options-wrapper a {
+  color: var(--fgdb-color-primary-text);
+}

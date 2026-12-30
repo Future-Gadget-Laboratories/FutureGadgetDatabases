@@ -37,7 +37,7 @@
 }
 
 .range-selector {
-  background-color: white;
+  background-color: var(--fgdb-color-white);
   box-shadow: 0 0 4px 0 rgba(154, 161, 171, 0.33);
   border: solid 0.5px $colors--neutral-2;
   border-radius: 4px;
@@ -281,4 +281,8 @@
   line-height: 24px;
   letter-spacing: 0.1px;
   font-family: $font-family--bold;
+}
+
+:global([data-theme="dark"]) .range-calendar .ant-fullcalendar-cell.ant-fullcalendar-selected-day .ant-fullcalendar-value:hover {
+  background: var(--fgdb-color-primary-blue-1);
 }

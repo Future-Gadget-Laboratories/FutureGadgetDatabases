@@ -227,3 +227,7 @@
     }
   }
 }
+
+:global([data-theme="dark"]) .plan-view .plan-view-container span {
+  color: $colors--neutral-7;
+}

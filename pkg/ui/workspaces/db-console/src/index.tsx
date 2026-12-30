@@ -24,6 +24,8 @@ import {
   setDataFromServer,
 } from "src/util/dataFromServer";
 import { recomputeDocsURLs } from "src/util/docs";
+import "src/theme/tokens.css";
+import { initTheme } from "src/theme/theme";
 
 async function fetchAndRender() {
   setDataFromServer(
@@ -40,5 +42,8 @@ async function fetchAndRender() {
 
   store.subscribe(alertDataSync(store));
 }
+
+// Apply the saved or system theme before the first render to avoid a flash.
+initTheme();
 
 fetchAndRender();

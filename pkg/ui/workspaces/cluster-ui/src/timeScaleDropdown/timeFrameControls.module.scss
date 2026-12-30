@@ -27,7 +27,7 @@
   }
 
   .btn__now.disabled button {
-    color: rgba($colors--neutral-7, 0.5);
+    color: rgba(#394455, 0.5);
   }
 
   .disabled {
@@ -70,4 +70,8 @@
       }
     }
   }
+}
+
+:global([data-theme="dark"]) .controls-content .btn__now.disabled button {
+  color: var(--fgdb-color-neutral-5);
 }

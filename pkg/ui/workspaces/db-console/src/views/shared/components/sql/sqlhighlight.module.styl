@@ -21,9 +21,13 @@
   white-space pre-wrap
   background-color var(--fgdb-color-neutral-10)
   .table-target
-    color var(--fgdb-color-popover-border)
+    color var(--fgdb-color-on-dark-muted)
     &:hover
       text-decoration underline
+  // Scoped to the dark box: .sql-highlight also renders inside a tooltip whose
+  // background flips to light in dark mode, where neutral-2 text is correct.
+  .sql-highlight:global(.hljs)
+    color var(--fgdb-color-on-dark-muted)
 
 .sql-highlight:global(.hljs)
   color var(--fgdb-color-neutral-2)

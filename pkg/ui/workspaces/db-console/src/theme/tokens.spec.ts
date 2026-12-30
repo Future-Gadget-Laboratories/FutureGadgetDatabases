@@ -53,7 +53,40 @@ function resolved(
   return value.toLowerCase();
 }
 
-test("tokens match the light palette and leave dark overrides empty", () => {
+const byName = (a: string, b: string): number => a.localeCompare(b);
+
+function darkBlock(source: string): string {
+  const match = source.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  expect(match).not.toBeNull();
+  return match[1];
+}
+
+function darkDefinitions(source: string): Map<string, string> {
+  return definitions(
+    darkBlock(source),
+    /--fgdb-color-([\w-]+)\s*:\s*([^;\s]+)\s*;/g,
+  );
+}
+
+// WCAG 2.x relative luminance and contrast ratio for #rrggbb values.
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(index => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.03928
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(foreground: string, background: string): number {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort(
+    (a, b) => b - a,
+  );
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test("tokens match the light palette", () => {
   const colors = read("src/components/core/colors.styl");
   const source = read("src/theme/tokens.css");
   const variables = variableDefinitions(`${colors}\n${paletteInventory}`);
@@ -74,7 +107,12 @@ test("tokens match the light palette and leave dark overrides empty", () => {
     /--fgdb-color-([\w-]+)\s*:\s*([^;\s]+)\s*;/g,
   );
   expect(variables.size).toBeGreaterThan(0);
-  expect(Array.from(tokens.keys()).sort((a, b) => a.localeCompare(b))).toEqual(
+  // db-console-only tokens have no cluster-ui palette variable, so they are allowed in :root.
+  const consoleOnly = new Set(["on-dark", "on-dark-muted", "muted-label"]);
+  const paletteTokens = Array.from(tokens.keys()).filter(
+    name => !consoleOnly.has(name),
+  );
+  expect(paletteTokens.sort((a, b) => a.localeCompare(b))).toEqual(
     Array.from(new Set(Array.from(variables.keys(), tokenName))).sort((a, b) =>
       a.localeCompare(b),
     ),
@@ -84,7 +122,65 @@ test("tokens match the light palette and leave dark overrides empty", () => {
       resolved(name, variables),
     );
   });
-  const dark = source.match(/\[data-theme="dark"\]\s*\{([^}]*)\}/);
-  expect(dark).not.toBeNull();
-  expect(dark[1]).not.toMatch(/--[\w-]+\s*:/);
+  expect(root[1]).toMatch(/color-scheme:\s*light;/);
+});
+
+test("dark block redefines exactly the :root token names", () => {
+  const source = read("src/theme/tokens.css");
+  const root = source.match(/:root\s*\{([^}]*)\}/);
+  expect(root).not.toBeNull();
+  const tokens = definitions(
+    root[1],
+    /--fgdb-color-([\w-]+)\s*:\s*([^;\s]+)\s*;/g,
+  );
+  const dark = darkDefinitions(source);
+  expect(darkBlock(source)).toMatch(/color-scheme:\s*dark;/);
+  expect(Array.from(dark.keys()).sort(byName)).toEqual(
+    Array.from(tokens.keys()).sort(byName),
+  );
+  dark.forEach((_value, name) => {
+    expect(resolved(name, dark)).toMatch(/^#[0-9a-f]{6,8}$/);
+  });
+});
+
+const clusterUiTokens = "../cluster-ui/src/core/tokens.scss";
+// Bazel's jest data only includes src/**, so this comparison runs only in a checkout.
+(existsSync(resolve(clusterUiTokens)) ? test : test.skip)(
+  "shared dark tokens resolve to the same colors as cluster-ui",
+  () => {
+    const local = darkDefinitions(read("src/theme/tokens.css"));
+    const shared = darkDefinitions(read(clusterUiTokens));
+    const names = Array.from(local.keys()).filter(name => shared.has(name));
+    expect(names).toEqual(
+      expect.arrayContaining(["title", "button-border", "chip-blue"]),
+    );
+    names.forEach(name => {
+      expect(resolved(name, local)).toEqual(resolved(name, shared));
+    });
+  },
+);
+
+test("dark text and borders meet WCAG contrast", () => {
+  const dark = darkDefinitions(read("src/theme/tokens.css"));
+  const value = (name: string) => resolved(name, dark);
+  const background = value("background");
+  const surface = value("white");
+  const text = [
+    "title",
+    "primary-text",
+    "secondary-text",
+    "body",
+    "text",
+    "headings",
+    "link",
+    "main-blue",
+    "blue",
+  ];
+  text.forEach(name => {
+    expect(contrast(value(name), background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(value(name), surface)).toBeGreaterThanOrEqual(4.5);
+  });
+  ["button-border", "checkbox-border"].forEach(name => {
+    expect(contrast(value(name), background)).toBeGreaterThanOrEqual(3);
+  });
 });

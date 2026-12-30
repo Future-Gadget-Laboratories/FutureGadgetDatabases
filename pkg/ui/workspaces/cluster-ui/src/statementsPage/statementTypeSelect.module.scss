@@ -1,7 +1,7 @@
 @import "src/core/index.module";
 
 .statement-select {
-  background: white;
+  background: var(--fgdb-color-white);
   box-shadow: 0px 1px 4px rgba(198, 214, 237, 0.15),
     0px 0px 1px rgba(198, 214, 237, 0.415);
   border-radius: 3px;
@@ -58,7 +58,7 @@
 }
 
 :global(.ant-radio-checked .ant-radio-inner::after) {
-  background-color: white;
+  background-color: #ffffff;
   height: 6px;
   width: 6px;
   top: 4px;
