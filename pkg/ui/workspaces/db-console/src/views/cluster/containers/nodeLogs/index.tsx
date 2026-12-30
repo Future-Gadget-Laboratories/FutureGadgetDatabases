@@ -88,8 +88,15 @@ export class Logs extends React.Component<LogProps & RouteComponentProps, {}> {
         cell: (logEntry: LogEntries) => `${logEntry.file}:${logEntry.line}`,
       },
     ];
+    // Messages are multi-line, so row heights are measured, not fixed.
     return (
-      <SortedTable data={logEntries} columns={columns} className="logs-table" />
+      <SortedTable
+        data={logEntries}
+        columns={columns}
+        className="logs-table"
+        virtualized
+        virtualizedVariableHeight
+      />
     );
   };
 
