@@ -21,8 +21,8 @@
   padding-left 48px
   border-radius 3px
   box-shadow 0 0 10px 0 rgba(71, 88, 114, 0.47)
-  background-color $colors--white
-  border-color $colors--white
+  background-color var(--fgdb-color-white)
+  border-color var(--fgdb-color-white)
   display: flex;
   flex-direction column
   justify-content center
@@ -38,14 +38,14 @@
     padding-right 16px
   .ant-alert-message
     @extends $text--body-strong
-    color $colors--neutral-8
+    color var(--fgdb-color-neutral-8)
 
   &__close-text
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
     margin $spacing-smaller 0
     font-size $font-size--large
     line-height $spacing-smaller
     font-weight $font-weight--extra-bold
 
 .ant-alert-success .alert-massage__icon
-  color $colors--primary-green-3
+  color var(--fgdb-color-primary-green-3)

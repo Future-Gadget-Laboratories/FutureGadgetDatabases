@@ -73,7 +73,7 @@
   cursor pointer
 
 .Select-arrow
-  border-top-color $adminui-grey-1 !important
+  border-top-color var(--fgdb-color-adminui-grey-1) !important
 
 .Select
   display block
@@ -88,7 +88,7 @@
 // NVD3 Style overrides.
 .nvtooltip
   font-family Lato-Regular !important
-  color $body-color !important
+  color var(--fgdb-color-body) !important
   padding 15px 20px !important
   background rgba(255, 255, 255, .98) !important
   border-radius 5px !important
@@ -115,21 +115,21 @@
   font-weight 400 !important
 
 .legend-subtext
-  color $tooltip-color !important
+  color var(--fgdb-color-tooltip) !important
   font-weight 300
 
 .nvd3 .nv-axis
   .tick line
-    stroke $table-border-color
+    stroke var(--fgdb-color-table-border)
 
   text
-    fill $headings-color
+    fill var(--fgdb-color-headings)
     font-family Lato-Regular
     font-size 11px
 
   .nv-axislabel
     font-family Lato-Regular
-    fill $headings-color
+    fill var(--fgdb-color-headings)
 
 .nv-y .nv-axis .domain
   opacity 0
@@ -139,7 +139,7 @@
   font-size 10px
 
 .ant-divider
-  background $button-border-color
+  background var(--fgdb-color-button-border)
   margin-left 0
   margin-right 22px
   &.ant-divider-vertical
@@ -149,7 +149,7 @@
   .ant-tooltip-inner
     font-size 12px
     border-radius 4px
-    background-color $body-color
+    background-color var(--fgdb-color-body)
     font-family Lato-Regular
     color #fff
     box-shadow none
@@ -167,24 +167,24 @@
         line-height 24px
         ._text-bold
           font-family RobotoMono-Bold
-          color #0055ff
+          color var(--fgdb-color-link)
 
 .ant-input, .ant-time-picker-input
   height 40px
   padding 0px 11px
   border-radius 3px
-  border solid 1px $button-border-color
+  border solid 1px var(--fgdb-color-button-border)
   &:focus
-    border solid 1px $link-color
+    border solid 1px var(--fgdb-color-link)
     box-shadow none
   &:hover
-    border-color $link-color
+    border-color var(--fgdb-color-link)
 
 .ant-time-picker-panel-combobox
   display flex
 
 .ant-calendar-picker:hover .ant-calendar-picker-input:not(.ant-input-disabled)
-  border-color $link-color
+  border-color var(--fgdb-color-link)
 
 .ant-fullcalendar-header
   padding: 10px 4px
@@ -216,9 +216,9 @@
         font-weight bold
   &.ant-fullcalendar-disabled-cell
     .ant-fullcalendar-date
-      background #E7ECF3
+      background var(--fgdb-color-neutral-2)
       &:hover
-        background #E7ECF3
+        background var(--fgdb-color-neutral-2)
 
 .ant-fullcalendar-date, .ant-time-picker-panel li
   color #5F6C87
@@ -229,14 +229,14 @@
   &:hover
     background #f6f6f6
   &:focus
-    color $link-color
+    color var(--fgdb-color-link)
 
 .ant-time-picker-panel li
   display flex
   align-items center
 
 .ant-fullcalendar-disabled-cell .ant-fullcalendar-date
-  background #E7ECF3
+  background var(--fgdb-color-neutral-2)
 
 .ant-fullcalendar-disabled-cell.ant-fullcalendar-today .ant-fullcalendar-date
   color #a3a5af
@@ -248,7 +248,7 @@
 .ant-btn-default, .ant-calendar-today-btn 
   width 100%
   font-family Lato-Bold
-  color $link-color
+  color var(--fgdb-color-link)
   text-align center
   font-size 14px
   margin 0
@@ -260,7 +260,7 @@
     letter-spacing 0.1px
 
 .ant-btn:focus
-  color: $link-color
+  color: var(--fgdb-color-link)
 
 .ant-btn:after
   display: none !important;
@@ -270,31 +270,31 @@
   
 .color
   &--link
-    color $link
+    color var(--fgdb-color-link)
     &:hover
       text-decoration underline
 
 .ant-checkbox-wrapper
   &:hover
     .ant-checkbox-inner
-      border solid 1px $checkbox-border-hover
-      background $popover-border-color
+      border solid 1px var(--fgdb-color-checkbox-border-hover)
+      background var(--fgdb-color-popover-border)
   .ant-checkbox-inner
-    border solid 1px $checkbox-border
+    border solid 1px var(--fgdb-color-checkbox-border)
     border-radius 3px
   .ant-checkbox-checked
     &:hover
       .ant-checkbox-inner
-        border solid 1px $link
-        background $link
+        border solid 1px var(--fgdb-color-link)
+        background var(--fgdb-color-link)
     .ant-checkbox-inner
-      background-color $link
+      background-color var(--fgdb-color-link)
   span
     font-family SourceSansPro-SemiBold
     font-size 14px
     line-height 1.71
     letter-spacing 0.1px
-    color $popover-color
+    color var(--fgdb-color-popover)
 
 .ant-pagination
   display flex
@@ -306,24 +306,24 @@
       margin 0 5px
   .ant-pagination-item
     a
-      color $body-color
+      color var(--fgdb-color-body)
       font-size 14px
       font-family Lato-Medium
       &:hover
-        color $link-color
+        color var(--fgdb-color-link)
   .ant-pagination-item-active
     background transparent
     border-radius 2px
-    border 1px solid $link-color
+    border 1px solid var(--fgdb-color-link)
     a
-      color $link-color
+      color var(--fgdb-color-link)
   .ant-pagination-next, .ant-pagination-prev
     .ant-pagination-item-link
       font-size 12px
-      color $body-color
+      color var(--fgdb-color-body)
     &:hover
       .ant-pagination-item-link
-        color $link-color
+        color var(--fgdb-color-link)
     &.ant-pagination-disabled
       .ant-pagination-item-link
         color #b8bbbc
@@ -396,26 +396,26 @@
     font-size 12px
     line-height 24px
     ._text-bold
-      color #0055ff
+      color var(--fgdb-color-link)
       font-family RobotoMono-Bold
 
 .cockroach--tabs
   .ant-tabs-bar
-    border-bottom 1px solid $grey2
+    border-bottom 1px solid var(--fgdb-color-grey2)
   .ant-tabs-tab
     font-family SourceSansPro-Regular
     font-size 16px
     line-height 1.5
     letter-spacing normal
-    color $placeholder
+    color var(--fgdb-color-placeholder)
     &:hover
-      color $adminui-grey-1 
+      color var(--fgdb-color-adminui-grey-1) 
   .ant-tabs-tab-active
-    color $adminui-grey-1 
+    color var(--fgdb-color-adminui-grey-1) 
   .ant-tabs-ink-bar
     height 3px
     border-radius 40px
-    background-color $blue
+    background-color var(--fgdb-color-blue)
 
 .page--header
   padding 0
@@ -424,5 +424,5 @@
     font-size 20px
     line-height 1.6
     letter-spacing -0.2px
-    color $colors--neutral-8
+    color var(--fgdb-color-neutral-8)
     margin-bottom 25px

@@ -16,9 +16,9 @@
 .embedded-table--dense
   padding 0 $spacing-medium-small $spacing-base
 .nodes-overview
-  background $colors--neutral-1
+  background var(--fgdb-color-neutral-1)
   &__panel
-    background $colors--neutral-0
+    background var(--fgdb-color-neutral-0)
     margin-bottom $spacing-small
     border 1px solid rgb(237, 237, 237)
     box-shadow 0 0 1px 0 rgba(67, 90, 111, 0.41)
@@ -27,9 +27,9 @@
 .status-column
   &--color-warning
   &--color-suspect
-    color $colors--functional-orange-3
+    color var(--fgdb-color-functional-orange-3)
   &--color-dead
-    color $colors--functional-red-3
+    color var(--fgdb-color-functional-red-3)
 
 .nodes-list-container
   background $background-color
@@ -43,7 +43,7 @@
   margin-bottom 0
 
 .nodes-overview__panel .crl-table-wrapper .nodes-table__link
-  color $colors--link
+  color var(--fgdb-color-link)
 
 .nodes-overview__panel .crl-table-wrapper .ant-table-row:hover .nodes-table__link
   text-decoration underline

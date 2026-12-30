@@ -44,7 +44,7 @@ $viz-sides = 62px
 .u-tooltip
   font-size 10pt
   position absolute
-  background #fff
+  background var(--fgdb-color-white)
   display none
   border 1px solid black
   padding 0 0.5em 0 0.5em
@@ -72,7 +72,7 @@ $viz-sides = 62px
   text-align center
 
 .linked-guideline__line
-  stroke $link-color
+  stroke var(--fgdb-color-link)
 
 .linegraph-empty
   display flex
@@ -81,8 +81,8 @@ $viz-sides = 62px
   width inherit
   min-height 300px
   position relative
-  background-color #fff
-  color $headings-color
+  background-color var(--fgdb-color-white)
+  color var(--fgdb-color-headings)
   border-radius 5px
   border 1px solid rgba(0, 0, 0, 0.1)
   margin-bottom 10px
@@ -98,7 +98,7 @@ $viz-sides = 62px
       padding-top 3%
       font-size 14px
       font-weight 600
-      color $colors--neutral-9
+      color var(--fgdb-color-neutral-9)
 
   .header-empty
     display flex
@@ -108,5 +108,5 @@ $viz-sides = 62px
     .title-empty
       font-size 14px
       font-family $font-family--bold
-      color $body-color
-      border-bottom 1px dashed $colors--neutral-5
+      color var(--fgdb-color-body)
+      border-bottom 1px dashed var(--fgdb-color-neutral-5)

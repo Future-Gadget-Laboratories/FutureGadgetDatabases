@@ -90,9 +90,12 @@ test("tokens match the light palette", () => {
   const colors = read("src/components/core/colors.styl");
   const source = read("src/theme/tokens.css");
   const variables = variableDefinitions(`${colors}\n${paletteInventory}`);
-  // Bazel uses the mirror; outside Bazel, also check it against the live palette.
+  // Check the mirror against the live palette whenever the live palette is available.
   const livePalette = "styl/base/palette.styl";
-  if (existsSync(resolve(livePalette))) {
+  const hasLivePalette = existsSync(resolve(livePalette));
+  // Under Bazel the palette is a declared input, so a missing file is a failure, not a skip.
+  if (process.env.BAZEL_TARGET) expect(hasLivePalette).toBe(true);
+  if (hasLivePalette) {
     expect(variableDefinitions(paletteInventory)).toEqual(
       variableDefinitions(read(livePalette)),
     );

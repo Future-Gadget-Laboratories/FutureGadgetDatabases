@@ -15,7 +15,7 @@
 .summary-section
   width 100%
   float left
-  background-color $colors--neutral-0
+  background-color var(--fgdb-color-neutral-0)
   margin-bottom 10px
   padding 15px 24px 12px
   border-radius 5px
@@ -36,7 +36,7 @@
     font-family $font-family--bold
     padding 6px 0
     text-transform uppercase
-    color $colors--neutral-8
+    color var(--fgdb-color-neutral-8)
 
   &__value
     font-weight 200
@@ -44,7 +44,7 @@
 
 .summary-label
   font-family $font-family--bold
-  color $colors--neutral-8
+  color var(--fgdb-color-neutral-8)
   font-size 14px
   line-height 24px
   letter-spacing 0.1px
@@ -71,14 +71,14 @@
     font-size 14px
     line-height 24px
     letter-spacing 0.1px
-    color $body-color
+    color var(--fgdb-color-body)
     float left
 
     // A link is present on at least one summary stat.
     a
       font-family $font-family--base
       text-decoration none
-      color $colors--primary-blue-3
+      color var(--fgdb-color-primary-blue-3)
       line-height 22px
       padding-left 6px
 
@@ -92,50 +92,50 @@
     line-height 18px
     letter-spacing 0.1px
     font-family $font-family--base
-    color $colors--neutral-6
+    color var(--fgdb-color-neutral-6)
 
   & + &
     border-top 1px solid rgb(242, 242, 242)
 
   &--number &__value
-    color $colors--primary-green-3
+    color var(--fgdb-color-primary-green-3)
 
   &--dead &__value
-    color $alert-color
+    color var(--fgdb-color-alert)
     text-transform capitalize
 
   &--suspect &__value
-    color $warning-color
+    color var(--fgdb-color-warning)
     text-transform capitalize
 
   &--decommissioning &__value
-    color $warning-color
+    color var(--fgdb-color-warning)
     text-transform capitalize
 
   &--healthy &__value
-    color $healthy-color
+    color var(--fgdb-color-healthy)
     text-transform capitalize
 
   &--link &__value
     a
       text-decoration none
       font-family $font-family--base
-      color $link-color
+      color var(--fgdb-color-link)
 
 .summary-stat-breakdown
   padding 2px 0
 
   &--dead
-    color $alert-color
+    color var(--fgdb-color-alert)
 
   &--suspect
-    color $warning-color
+    color var(--fgdb-color-warning)
 
   &--decommissioning
-    color $warning-color
+    color var(--fgdb-color-warning)
 
   &--healthy
-    color $healthy-color
+    color var(--fgdb-color-healthy)
 
   &__body
     clearfix()
@@ -148,13 +148,13 @@
     float right
 
 .summary-headline-stat
-  color $colors--neutral-6
+  color var(--fgdb-color-neutral-6)
   font-family: $font-family--base
   &__value
     font-family $font-family--bold
     font-size $font-size--x-large
     line-height $line-height--x-large
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
     margin-bottom: 0px
   &__label
     font-size 14px
