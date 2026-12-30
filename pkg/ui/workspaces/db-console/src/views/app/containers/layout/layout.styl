@@ -11,7 +11,7 @@
 @require '~styl/base/palette.styl'
 @require '~styl/base/layout-vars.styl'
 
-$subnav-background  = $background-color
+$subnav-background  = var(--fgdb-color-background)
 
 .page
   position relative
@@ -28,7 +28,7 @@ $subnav-background  = $background-color
     clear both
 
 .page-config
-  background-color $background-color
+  background-color var(--fgdb-color-background)
 
   &__list
     display flex
@@ -60,7 +60,7 @@ $subnav-background  = $background-color
 
 .page.help-us
   height 100%
-  background-color white
+  background-color var(--fgdb-color-white)
 
 .section
   flex 0 0 auto
@@ -75,7 +75,7 @@ $subnav-background  = $background-color
     padding 0 24px 0 0
 
 .parent-link a
-  color $link-color
+  color var(--fgdb-color-link)
   font-size 14px
   font-family $font-family--base
   font-weight bold

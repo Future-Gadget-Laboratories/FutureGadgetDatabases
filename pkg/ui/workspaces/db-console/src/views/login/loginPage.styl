@@ -18,7 +18,7 @@
   height 100%
   width 100%
   position absolute
-  background-color $colors--neutral-1
+  background-color var(--fgdb-color-neutral-1)
   background-image url("../../../assets/login-background.png")
   background-position bottom
   background-size cover
@@ -39,7 +39,7 @@
     margin-top 60px
 
   &__form.section
-    background-color $colors--neutral-0
+    background-color var(--fgdb-color-neutral-0)
     width 50%
     padding 40px
     box-shadow 0px 0px 1px rgba(67, 90, 111, 0.415)
@@ -54,7 +54,7 @@
   .aside
     margin-top 12px
     line-height 24px
-    color $body-color
+    color var(--fgdb-color-body)
     width 350px
     font-size 14px
 
@@ -69,17 +69,17 @@
     line-height 17px
     padding 12px 18px
     vertical-align middle
-    border 1px solid $button-border-color
+    border 1px solid var(--fgdb-color-button-border)
     border-radius 3px
     margin 12px 0
-    color $body-color
+    color var(--fgdb-color-body)
     display block
 
     &::placeholder
       color lightgrey
 
     &--error
-      border-color $alert-color
+      border-color var(--fgdb-color-alert)
   
   .form-internal
     .crl-text-input__wrapper
@@ -99,34 +99,34 @@
   &__error
     @extend $text--body-strong
     padding 14px 20px
-    background $colors--neutral-0
+    background var(--fgdb-color-neutral-0)
     box-shadow 0px 0px 1px rgba(67, 90, 111, 0.415)
     border-radius 3px
-    border-left 4px solid $colors--functional-red-3
+    border-left 4px solid var(--fgdb-color-functional-red-3)
     letter-spacing 0.1px
-    color $colors--neutral-8
+    color var(--fgdb-color-neutral-8)
     margin-bottom 18px
     img
       margin-right 16px
   
   .text--heading-3
-    color $colors--neutral-8
+    color var(--fgdb-color-neutral-8)
     margin-bottom 30px
 
   .text--heading-5
-    color $colors--neutral-6
+    color var(--fgdb-color-neutral-6)
     margin-bottom 15px
   
   .login-note-box__sql-command
     @extend $text--code--bold
-    background $colors--neutral-0
-    border 1px solid $colors--neutral-3
+    background var(--fgdb-color-neutral-0)
+    border 1px solid var(--fgdb-color-neutral-3)
     box-sizing border-box
     border-radius 4px
     padding 12px 15px
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
     width max-content
     .sql-keyword
-      color $colors--primary-purple-3
+      color var(--fgdb-color-primary-purple-3)
     .sql-string
-      color $colors--functional-orange-4
+      color var(--fgdb-color-functional-orange-4)

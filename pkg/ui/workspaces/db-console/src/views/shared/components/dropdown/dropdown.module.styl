@@ -17,14 +17,14 @@ $dropdown-hover-color = darken($background-color, 2.5%)
 .dropdown
   padding 7.5px 9px 7.5px 19px;
   vertical-align middle
-  border 1px solid $colors--neutral-4
+  border 1px solid var(--fgdb-color-neutral-4)
   border-radius 3px
   white-space nowrap
   padding-right 10px
-  color $colors--neutral-6
+  color var(--fgdb-color-neutral-6)
   cursor pointer
   position relative
-  background $colors--neutral-0
+  background var(--fgdb-color-neutral-0)
   display flex
   align-items center
 
@@ -39,14 +39,14 @@ $dropdown-hover-color = darken($background-color, 2.5%)
     font-size 14px
     line-height 22px
     font-family $font-family--base
-    color $colors--neutral-7 !important
+    color var(--fgdb-color-neutral-7) !important
     padding 8px 30px 8px 16px
     &.is-focused, &.is-selected
-      color $colors--primary-blue-3 !important
+      color var(--fgdb-color-primary-blue-3) !important
       background-color transparent
 
   .dropdown__title, :global(.Select-value-label)
-    color $adminui-grey-1 !important
+    color var(--fgdb-color-adminui-grey-1) !important
     font-family SourceSansPro-SemiBold
     font-size 14px
     line-height 1.71
@@ -55,27 +55,27 @@ $dropdown-hover-color = darken($background-color, 2.5%)
   &:hover
     :global(.Select-arrow-zone)
       path
-        fill $colors--neutral-5
+        fill var(--fgdb-color-neutral-5)
 
   &.dropdown--type-secondary
     &:hover
-      border-color $colors--neutral-5
+      border-color var(--fgdb-color-neutral-5)
 
     &.dropdown__focused
-      background-color $colors--neutral-1
-      border 1px solid $colors--neutral-5
-      box-shadow 0px 0px 3px 0px $colors--neutral-5
+      background-color var(--fgdb-color-neutral-1)
+      border 1px solid var(--fgdb-color-neutral-5)
+      box-shadow 0px 0px 3px 0px var(--fgdb-color-neutral-5)
 
   &.dropdown--type-primary
     &:hover
-      border-color $colors--neutral-5
+      border-color var(--fgdb-color-neutral-5)
 
     &.dropdown__focused
-      border 1px solid $colors--primary-blue-3 
-      box-shadow 0px 0px 3px 2px $colors--primary-blue-1
+      border 1px solid var(--fgdb-color-primary-blue-3) 
+      box-shadow 0px 0px 3px 2px var(--fgdb-color-primary-blue-1)
 
   :global(.Select-arrow-zone)
-    color $adminui-blue-1-base
+    color var(--fgdb-color-adminui-blue-1-base)
     .caret-down
       display flex
       justify-content flex-end
@@ -102,11 +102,11 @@ $dropdown-hover-color = darken($background-color, 2.5%)
     display flex
     justify-content center
     align-items center
-    background $colors--neutral-3
+    background var(--fgdb-color-neutral-3)
     width 34px
     text-align center
     border-radius 3px
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
     font-size 12px
     line-height 24px
     letter-spacing 0.1px
@@ -125,7 +125,7 @@ $dropdown-hover-color = darken($background-color, 2.5%)
   &__side-arrow
     font-family $font-family--bold
     display none
-    color $adminui-grey-1
+    color var(--fgdb-color-adminui-grey-1)
     cursor pointer
     -webkit-user-select none
     -moz-user-select none
@@ -133,23 +133,23 @@ $dropdown-hover-color = darken($background-color, 2.5%)
     user-select: none;
 
     &:first-child
-      border-right 1px solid $button-border-color
+      border-right 1px solid var(--fgdb-color-button-border)
       padding 12px 24px
       border-top-left-radius 4px
       border-bottom-left-radius 4px
 
     &:last-child
-      border-left 1px solid $button-border-color
+      border-left 1px solid var(--fgdb-color-button-border)
       padding 12px 24px
       border-top-right-radius 4px
       border-bottom-right-radius 4px
 
     &--disabled
-      background-color $table-border-color
+      background-color var(--fgdb-color-table-border)
       cursor auto
 
       polyline
-        stroke $button-border-color
+        stroke var(--fgdb-color-button-border)
 
   &--side-arrows
     padding 0
