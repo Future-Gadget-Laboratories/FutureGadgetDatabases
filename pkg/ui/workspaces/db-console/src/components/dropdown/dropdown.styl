@@ -32,8 +32,8 @@
   position static
   border-radius 4px;
   box-shadow 0 0 4px 0 rgba(154, 161, 171, 0.33);
-  border solid 0.5px $colors--neutral-2
-  background-color $colors--white
+  border solid 0.5px var(--fgdb-color-neutral-2)
+  background-color var(--fgdb-color-white)
   min-width 150px
   padding $spacing-xx-small 0
   cursor pointer
@@ -45,11 +45,11 @@
   overflow hidden
   text-overflow ellipsis
   &:hover
-    color $colors--white
-    background-color: $colors--primary-blue-3
+    color var(--fgdb-color-white)
+    background-color: var(--fgdb-color-primary-blue-3)
   &--disabled
-    color $colors--neutral-4
+    color var(--fgdb-color-neutral-4)
     &:hover
-      color $colors--neutral-4
-      background-color: $colors--white
+      color var(--fgdb-color-neutral-4)
+      background-color: var(--fgdb-color-white)
       cursor default

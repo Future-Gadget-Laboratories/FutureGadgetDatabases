@@ -8,6 +8,7 @@
 // by the Apache License, Version 2.0, included in the file
 // licenses/APL.txt.
 
+import "./core/tokens.scss";
 import "./protobufInit";
 import * as util from "./util";
 import * as api from "./api";
@@ -48,6 +49,7 @@ export * from "./transactionDetails";
 export * from "./text";
 export * from "./tracez";
 export { util, api };
+export { observeElementSize } from "./util/elementSize";
 export * from "./sessions";
 export * from "./timeScaleDropdown";
 export * from "./activeExecutions";

@@ -21,23 +21,23 @@
   &__last-hour-note
     margin-left 3px
     font-style italic
-    color $body-color
+    color var(--fgdb-color-body)
 
 .back-link
   text-decoration none
-  color $link-color
+  color var(--fgdb-color-link)
 
 .cl-count-title, .last-cleared-title
   font-family SourceSansPro-Regular
   font-size 14px
   padding 0px
   margin 0px
-  color $placeholder
+  color var(--fgdb-color-placeholder)
   line-height 1.57
   letter-spacing 0.1px
   .label
     font-family $font-family--bold
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
 
 .last-cleared-tooltip, .numeric-stats-table, .plan-view-table
   &__tooltip
@@ -60,21 +60,21 @@
     width 16px
     height 16px
     border-radius 50%
-    border 1px solid $tooltip-color
+    border 1px solid var(--fgdb-color-tooltip)
     font-size 12px
     line-height 14px  // Visual tweak to vertically center the "i"
     text-align center
-    color $tooltip-color
+    color var(--fgdb-color-tooltip)
 
   .hover-tooltip--hovered &__info-icon
-    border-color $body-color
-    color $body-color
+    border-color var(--fgdb-color-body)
+    color var(--fgdb-color-body)
 
 .app-name
   white-space nowrap
 
   &__unset
-    color $tooltip-color
+    color var(--fgdb-color-tooltip)
     font-style italic
 
 .statements-table__col-time
@@ -129,7 +129,7 @@
     font-family SourceSansPro-Regular
     font-size 12px
     line-height 1.83
-    color $adminui-grey-1
+    color var(--fgdb-color-adminui-grey-1)
     width 75px
 
   &__bar
@@ -147,28 +147,28 @@
     left 40px
 
   .count-first-try, .count-total
-    background-color $grey-light
+    background-color var(--fgdb-color-grey-light)
   .count-retry, .count-max-retries
-    background-color $alert-color
+    background-color var(--fgdb-color-alert)
 
   .rows
-    background-color $grey-light
+    background-color var(--fgdb-color-grey-light)
     border-radius 3px
 
   .rows-dev
-    background-color $colors--primary-blue-3
+    background-color var(--fgdb-color-primary-blue-3)
 
   .bar-chart
     &__parse, &__plan, &__run, &__overhead, &__overall
-      background-color $colors--neutral-4
+      background-color var(--fgdb-color-neutral-4)
   
   &-red
     .bar-chart
       &__parse, &__plan, &__run, &__overhead, &__overall
-        background-color $colors--functional-red-2
+        background-color var(--fgdb-color-functional-red-2)
 
   &__parse-dev, &__plan-dev, &__run-dev, &__overhead-dev, &__overall-dev
-      background-color $colors--primary-blue-3
+      background-color var(--fgdb-color-primary-blue-3)
 
 .numeric-stats-table
   @extend $table-base
@@ -187,7 +187,7 @@
   font-size 12px
   line-height 1.67
   letter-spacing 0.3px
-  color $adminui-grey-1
+  color var(--fgdb-color-adminui-grey-1)
   font-weight 600
 
   th
@@ -205,11 +205,11 @@
 
     &--mean
       height 13px
-      background-color $grey-light
+      background-color var(--fgdb-color-grey-light)
 
     &--dev
       height 3px
-      background-color $colors--primary-blue-3
+      background-color var(--fgdb-color-primary-blue-3)
 
 $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
 
@@ -227,14 +227,14 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
     &--body
       border-top none
       &:hover
-        background-color $adminui-white
+        background-color var(--fgdb-color-adminui-white)
   &__tooltip
     .hover-tooltip__text
       width 520px
       margin-left 15px
 
 .plan-view
-  color $body-color
+  color var(--fgdb-color-body)
   position relative
 
   .plan-view-container
@@ -250,23 +250,23 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
       text-align center
       cursor pointer
       text-transform uppercase
-      color $main-blue-color
+      color var(--fgdb-color-main-blue)
       font-size smaller
 
   .node-icon
     margin 0 10px 0 0
-    color $grey-light
+    color var(--fgdb-color-grey-light)
   .warning-icon
     margin 0 4px 0 4px
     position relative
     top 3px
     path
-      fill $colors--functional-orange-4
+      fill var(--fgdb-color-functional-orange-4)
 
   .warn
     position relative
     left -5px
-    color $colors--functional-orange-4
+    color var(--fgdb-color-functional-orange-4)
     background-color $plan-node-warning-background-color
     border-radius 2px
     padding 2px
@@ -281,20 +281,20 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
       font-weight 600
       line-height 1.67
       letter-spacing 0.3px
-      color $text-color
+      color var(--fgdb-color-text)
 
   .nodeAttributes
-    color $adminui-grey-2
+    color var(--fgdb-color-adminui-grey-2)
     padding 7px 16px 0px 18px
     margin-left 3px
-    border-left 1px solid $grey-light
+    border-left 1px solid var(--fgdb-color-grey-light)
     font-family RobotoMono-Medium
     font-size 12px
     font-weight 500
     line-height 1.83
 
     .nodeAttributeKey
-      color $colors--primary-green-3
+      color var(--fgdb-color-primary-green-3)
 
   ul
     padding 0
@@ -310,7 +310,7 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
         content ''
         width 1px
         height 19px
-        background-color $grey-light
+        background-color var(--fgdb-color-grey-light)
         position absolute
         top -10px
         left 4px
@@ -324,8 +324,8 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
             width 28px
             height 29px
             position absolute
-            border-left 1px solid $grey-light
-            border-bottom 1px solid $grey-light
+            border-left 1px solid var(--fgdb-color-grey-light)
+            border-bottom 1px solid var(--fgdb-color-grey-light)
             top -10px
             left 4px
             border-bottom-left-radius 10px
@@ -348,7 +348,7 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
               content ''
               height 1px
               width 27px
-              background-color $grey-light
+              background-color var(--fgdb-color-grey-light)
               position absolute
               top 18px
               left -22px
@@ -356,7 +356,7 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
             content ''
             width 1px
             height 100%
-            background-color $grey-light
+            background-color var(--fgdb-color-grey-light)
             position absolute
             top -10px
             left -23px
@@ -371,12 +371,12 @@ $plan-node-warning-background-color = rgba(209, 135, 55, 0.06)  // light orange
   font-family RobotoMono-Medium
   font-size 12px
   line-height 1.83
-  color $adminui-grey-1
+  color var(--fgdb-color-adminui-grey-1)
   width 400px
   text-decoration none
   cursor pointer
   &:hover
-    color $colors--primary-blue-3
+    color var(--fgdb-color-primary-blue-3)
     text-decoration underline
 
 .cl-table-link__statement-tooltip--fixed-width

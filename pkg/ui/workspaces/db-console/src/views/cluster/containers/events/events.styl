@@ -19,7 +19,7 @@ $event-message-line-height = 22px
     width 100%
     border-collapse collapse
     tr
-      border-bottom 1px solid $table-border-color
+      border-bottom 1px solid var(--fgdb-color-table-border)
       &:last-child
         border 0
       td
@@ -30,7 +30,7 @@ $event-message-line-height = 22px
 
 .events__message
   font-size $font-size--medium
-  color $colors--neutral-8
+  color var(--fgdb-color-neutral-8)
   text-overflow ellipsis
   display block
   overflow hidden
@@ -40,13 +40,13 @@ $event-message-line-height = 22px
 
 .events__timestamp
   font-size $font-size--small
-  color $colors--neutral-6
+  color var(--fgdb-color-neutral-6)
   letter-spacing 0.3px
   line-height $line-height--small
 
 .events__more-link
   text-align center
-  color $link-color
+  color var(--fgdb-color-link)
   font-family $font-family--bold
   text-transform uppercase
   font-size 12px
@@ -54,5 +54,5 @@ $event-message-line-height = 22px
   cursor pointer
 
   a
-    color $link-color
+    color var(--fgdb-color-link)
     text-decoration none

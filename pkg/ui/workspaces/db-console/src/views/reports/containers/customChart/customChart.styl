@@ -18,7 +18,7 @@
   vertical-align middle
   border-radius 2px
   padding-right 10px
-  color $body-color
+  color var(--fgdb-color-body)
 
   &:hover
     background-color $dropdown-hover-color
@@ -49,10 +49,10 @@ button.edit-button
   margin 0px 9px
   background-color inherit
   text-transform uppercase
-  color $link-color
+  color var(--fgdb-color-link)
   font-size 14px
   letter-spacing 2px
-  border 1px solid $button-border-color
+  border 1px solid var(--fgdb-color-button-border)
   border-radius 3px
   vertical-align middle
   cursor pointer
@@ -63,7 +63,7 @@ button.edit-button
 
 .metric-table
   &__header
-    background white
+    background var(--fgdb-color-white)
     padding 10px 20px
     font-family $font-family--base
     font-size 12px
@@ -71,7 +71,7 @@ button.edit-button
     letter-spacing 2px
     text-transform uppercase
     text-align left
-    color $body-color
+    color var(--fgdb-color-body)
 
   &__cell
     text-align center

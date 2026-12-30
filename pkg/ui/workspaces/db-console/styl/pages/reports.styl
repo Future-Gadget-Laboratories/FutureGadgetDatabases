@@ -18,7 +18,7 @@ $reports-table
 
   &__row
     display table-row
-    background-color $table-border-color
+    background-color var(--fgdb-color-table-border)
 
     &--header
       font-weight 900
@@ -52,7 +52,7 @@ $reports-table
 
 .problems-list
   width 100%
-  background-color white
+  background-color var(--fgdb-color-white)
   white-space normal
   padding 6px 12px
   border-width 1px 1px 0 0
@@ -60,7 +60,7 @@ $reports-table
   border-style solid
 
 .problems-link
-  color $link-color
+  color var(--fgdb-color-link)
   text-decoration none
   padding-right .5rem
   display inline-block
@@ -73,26 +73,26 @@ $reports-table
   @extend $reports-table
 
   &__cell
-    background-color white
+    background-color var(--fgdb-color-white)
     text-align center
     width 6em
 
     &&--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
 
     &&--header:nth-child(1)
       width 3em
 
     &&--header-warning
-      color $alert-color
+      color var(--fgdb-color-alert)
 
     &&--spacer
       border 0
-      background-color $background-color
+      background-color var(--fgdb-color-background)
       width 3em
 
     &&--self
-      background-color $table-border-color
+      background-color var(--fgdb-color-table-border)
 
     &&--stddev-plus-2
       background-color lighten($alert-color, 10%)
@@ -101,7 +101,7 @@ $reports-table
       background-color lighten($alert-color, 50%)
 
     &&--stddev-even
-      background-color white
+      background-color var(--fgdb-color-white)
 
     &&--stddev-minus-1
       background-color lighten($healthy-color, 50%)
@@ -110,18 +110,18 @@ $reports-table
       background-color lighten($healthy-color, 10%)
 
     &&--no-connection
-        color $alert-color
+        color var(--fgdb-color-alert)
 
 .nodes-table
   @extend $reports-table
   font-size 12px
 
   &__cell
-    background-color white
+    background-color var(--fgdb-color-white)
     padding 6px 12px
 
     &--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
       text-align right
 
     &--header-warning
@@ -136,18 +136,18 @@ $reports-table
   @extend $reports-table
 
   &__cell
-    background-color white
+    background-color var(--fgdb-color-white)
     padding 6px 12px
     max-width none
     width 100%
 
     &--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
       text-align right
       width unset
 
     &--header-warning
-      color $alert-color
+      color var(--fgdb-color-alert)
 
 .certs-entries-list
   list-style-type none
@@ -158,19 +158,19 @@ $reports-table
   @extend $reports-table
 
   &__cell
-    background-color white
+    background-color var(--fgdb-color-white)
     padding 6px 12px
     max-width none
     width 100%
 
     &--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
       text-align right
       width 150px
       min-width 150px
 
       &--row
-        background-color $link-color
+        background-color var(--fgdb-color-link)
         text-align center
         color white
         font-weight 900
@@ -182,13 +182,13 @@ $reports-table
   &__row
     text-align left
     vertical-align top
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
-      background-color $grey
+      background-color var(--fgdb-color-grey)
 
     &&--warning
-      color $alert-color
+      color var(--fgdb-color-alert)
 
   &__cell
     white-space normal
@@ -206,7 +206,7 @@ $reports-table
   &__row
     text-align left
     vertical-align top
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
       background-color orange
@@ -225,10 +225,10 @@ $reports-table
   &__row
     text-align left
     vertical-align top
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
 
   &__cell
     white-space normal
@@ -244,7 +244,7 @@ $reports-table
   &__row
     text-align left
     vertical-align top
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
       background-color green
@@ -257,11 +257,11 @@ $reports-table
   @extend $reports-table
 
   &__cell
-    background-color white
+    background-color var(--fgdb-color-white)
     padding 6px 12px
 
     &--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
       text-align right
       max-width none
 
@@ -321,7 +321,7 @@ $reports-table
   margin 0 0 40px
   display table
   border 0
-  color $body-color
+  color var(--fgdb-color-body)
 
   &__row
     display table-row
@@ -335,7 +335,7 @@ $reports-table
 
     &--header
       font-weight 900
-      color $headings-color
+      color var(--fgdb-color-headings)
       text-align right
       width 18rem
       padding-top 7px
@@ -344,7 +344,7 @@ $reports-table
   margin 0
   display table
   border 0
-  color $body-color
+  color var(--fgdb-color-body)
 
   &__row
     display table-row
@@ -359,17 +359,17 @@ $reports-table
       width fit-content
 
 .debug-link
-  color $link-color
+  color var(--fgdb-color-link)
   text-decoration none
 
 .failure-table
   @extend $reports-table
 
   &__row
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
-      background-color $alert-color
+      background-color var(--fgdb-color-alert)
 
   &__cell
     white-space normal
@@ -382,10 +382,10 @@ $reports-table
   &__row
     text-align left
     vertical-align top
-    alternating-background white $table-border-color
+    alternating-background var(--fgdb-color-white) var(--fgdb-color-table-border)
 
     &&--header
-      background-color $link-color
+      background-color var(--fgdb-color-link)
 
   &__cell
     white-space normal

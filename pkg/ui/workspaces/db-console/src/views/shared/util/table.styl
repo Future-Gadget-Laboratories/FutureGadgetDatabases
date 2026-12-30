@@ -11,12 +11,12 @@
 @require '~styl/base/palette.styl'
 @require '~src/components/core/index.styl'
 
-$table-cell-border = 1px solid $table-border-color
+$table-cell-border = 1px solid var(--fgdb-color-table-border)
 
-$stats-table-td--fg = $body-color
+$stats-table-td--fg = var(--fgdb-color-body)
 
-$stats-table-th--bg     = $colors--neutral-0
-$stats-table-tr--bg     = $colors--neutral-0
+$stats-table-th--bg     = var(--fgdb-color-neutral-0)
+$stats-table-tr--bg     = var(--fgdb-color-neutral-0)
 
 $table-base
   width 100%
@@ -33,7 +33,7 @@ $table-base
       letter-spacing .33px
       background-color $stats-table-tr--bg
       &:hover
-        background-color $background-color
+        background-color var(--fgdb-color-background)
 
     &--header
       padding 20px
@@ -46,20 +46,20 @@ $table-base
       background-color $stats-table-th--bg
 
     &--summary
-      background-color $background-color
+      background-color var(--fgdb-color-background)
       font-family SourceSansPro-SemiBold
       font-size 14px
       font-weight bold
       line-height 1.71
       letter-spacing 0.1px
-      color $popover-color
+      color var(--fgdb-color-popover)
       .bar-chart .label
         font-family SourceSansPro-Regular
         font-size 14px
         font-weight bold
         line-height 1.71
         letter-spacing 0.1px
-        color $popover-color
+        color var(--fgdb-color-popover)
 
   &__cell
     padding 10px 20px
@@ -68,11 +68,11 @@ $table-base
 
     a
       line-height $line-height--medium
-      color $adminui-grey-1
+      color var(--fgdb-color-adminui-grey-1)
       text-decoration none
       cursor pointer
       &:hover
-        color $colors--primary-blue-3
+        color var(--fgdb-color-primary-blue-3)
         text-decoration underline
 
     &--filler

@@ -13,16 +13,16 @@
 .crl-input
   height $line-height--larger
   border-radius 3px
-  border solid 1px $colors--neutral-4
-  background-color $colors--white
+  border solid 1px var(--fgdb-color-neutral-4)
+  background-color var(--fgdb-color-white)
   padding 0 $spacing-smaller
   outline none
 
   &:focus
-    border solid 1px $colors--primary-blue-3
+    border solid 1px var(--fgdb-color-primary-blue-3)
 
   &:hover
-    border solid 1px $colors--neutral-5
+    border solid 1px var(--fgdb-color-neutral-5)
 
   &__wrapper
     display flex
@@ -42,15 +42,15 @@
     font-size $font-size--small
     line-height $line-height--small
     letter-spacing $letter-spacing--compact
-    color $colors--neutral-7
+    color var(--fgdb-color-neutral-7)
     margin-bottom 8px
 
   &__text
     &--invalid
-      border solid 1px $colors--functional-red-3
-      background-color $colors--functional-red-1
+      border solid 1px var(--fgdb-color-functional-red-3)
+      background-color var(--fgdb-color-functional-red-1)
       &:focus
-        border solid 1px $colors--functional-red-3
+        border solid 1px var(--fgdb-color-functional-red-3)
     &--validation-container
       position absolute
       width 100%
@@ -59,7 +59,7 @@
       .crl-text-input__error-message
         font-size 10px
     &--error-message
-      color $colors--functional-red-3
+      color var(--fgdb-color-functional-red-3)
       position absolute
   &__password
     font-family sans-serif
