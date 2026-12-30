@@ -87,6 +87,14 @@ type planRefusalError struct {
 
 func (e *planRefusalError) Error() string { return e.message }
 
+// errCopyLoadRefused is returned before restore opens the backup or connects
+// to the target. The COPY loader stays in the tree until it is repaired, but
+// no command line reaches it.
+var errCopyLoadRefused = errors.New("--load=copy is refused because it does not restore data correctly: " +
+	"BYTES values are stored as their literal escaped text, STRING COLLATE columns are not restored correctly, " +
+	"and --force=in-place with --load=copy fails with SQLSTATE 25P02. " +
+	"Use --load=import, the default and the supported loader. Nothing was changed")
+
 type restoreBundle struct {
 	root     Location
 	store    Store
@@ -112,6 +120,10 @@ func runRestore(ctx context.Context, opt RestoreOptions) (RestoreResult, error) 
 	selected, err := selectDatabases(bundle.manifest, opt.Databases)
 	if err != nil {
 		return res, err
+	}
+	res.Warnings = oldArrayCastWarnings(bundle.manifest, selected)
+	for _, w := range res.Warnings {
+		logf("warning: %s", w)
 	}
 	db, err := connect(ctx, opt.URL)
 	if err != nil {
@@ -469,8 +481,11 @@ func normalizeRestoreOptions(opt RestoreOptions) (RestoreOptions, error) {
 	if opt.Load == "" {
 		opt.Load = "import"
 	}
-	if opt.Load != "import" && opt.Load != "copy" {
-		return opt, fmt.Errorf("--load must be import or copy")
+	if opt.Load == "copy" {
+		return opt, errCopyLoadRefused
+	}
+	if opt.Load != "import" {
+		return opt, fmt.Errorf("--load must be import")
 	}
 	if opt.ImportListen == "" {
 		opt.ImportListen = defaultImportListen
@@ -1267,7 +1282,7 @@ func importTable(ctx context.Context, req importRequest, httpBase string, table 
 
 func importReachError(table TableEntry, opt RestoreOptions, cause error) error {
 	name, addr := importReachFlag(opt)
-	return fmt.Errorf("IMPORT INTO %s failed. The database node must be able to read the backup URL. For a backup that lives only on this machine, the node must reach %s (%s). Do not switch to --load=copy as a workaround: it has known BYTES, collation and --force=in-place bugs and is not safe. Error: %s",
+	return fmt.Errorf("IMPORT INTO %s failed. The database node must be able to read the backup URL. For a backup that lives only on this machine, the node must reach %s (%s). --load=copy is not a workaround: it is refused because of known BYTES and STRING COLLATE bugs. Error: %s",
 		table.qualified(), name, addr, scrubSecrets(cause.Error()))
 }
 

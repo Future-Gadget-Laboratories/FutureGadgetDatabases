@@ -45,8 +45,9 @@ func TestSignalRevertsTTLAndSkipsLatest(t *testing.T) {
 	tool := buildTool(t)
 	base := t.TempDir()
 	dir := filepath.Join(base, "node")
-	addr := "127.0.0.1:26279"
-	startNode(t, bin, dir, addr, "127.0.0.1:18089", true)
+	addrs := freeLoopbackAddrs(t, 2)
+	addr := addrs[0]
+	startNode(t, bin, dir, addr, addrs[1], true)
 	url := "postgresql://root@" + addr + "/defaultdb?sslmode=disable"
 	sql(t, bin, addr, true, `
 CREATE DATABASE sig;

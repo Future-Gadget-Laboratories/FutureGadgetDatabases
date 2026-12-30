@@ -49,7 +49,7 @@ func (r *run) backup() error {
 	if _, err := r.cluster.SQL(r.ctx, 0, `DROP DATABASE bank CASCADE`); err != nil {
 		return err
 	}
-	if err := runTool(r.ctx, bin, "restore", jsonFlag, "--url", dstURL, "--src", latest, "--load", "copy"); err != nil {
+	if err := runTool(r.ctx, bin, "restore", jsonFlag, "--url", dstURL, "--src", latest, "--load", "import"); err != nil {
 		return err
 	}
 	after, err := r.snapBank(1)

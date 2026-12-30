@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
 )
@@ -301,7 +303,7 @@ func restoreAndCompare(t *testing.T, pair clusterPair) {
 	bad := filepath.Join(dest, "lab", "force-failure")
 	copyDir(t, bres.Backup, bad)
 	corruptObjectsForRestoreFailure(t, bad)
-	if _, err := runToolErr(tool, "restore", "--json", "--force", "--load", "copy", "--url", dstURL, "--src", bad); err == nil {
+	if _, err := runToolErr(tool, "restore", "--json", "--force", "--load", "import", "--url", dstURL, "--src", bad); err == nil {
 		t.Fatal("force restore accepted a malformed schema")
 	}
 	preserved := strings.TrimSpace(sqlOut(t, bin, dstAddr, true, `SELECT count(*) FROM shop.public.users;`))
@@ -631,6 +633,10 @@ func buildTool(t *testing.T) string {
 
 func startNode(t *testing.T, bin, dir, addr, httpAddr string, insecure bool, extra ...string) {
 	t.Helper()
+	probeURL, err := nodeProbeURL(addr, insecure, extra)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -664,32 +670,68 @@ func startNode(t *testing.T, bin, dir, addr, httpAddr string, insecure bool, ext
 		_ = logFile.Close()
 	})
 	deadline := time.Now().Add(45 * time.Second)
-	var last []byte
+	var lastErr, lastCtxErr error
 	for time.Now().Before(deadline) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		args := []string{"sql", "--host=" + addr, "-e", "SELECT 1"}
-		if insecure {
-			args = []string{"sql", "--insecure", "--host=" + addr, "-e", "SELECT 1"}
-		} else {
-			certs := ""
-			for _, e := range extra {
-				if strings.HasPrefix(e, "--certs-dir=") {
-					certs = strings.TrimPrefix(e, "--certs-dir=")
-				}
-			}
-			args = []string{"sql", "--certs-dir=" + certs, "--host=" + addr, "-e", "SELECT 1"}
-		}
-		c := exec.CommandContext(ctx, bin, args...)
-		out, err := c.CombinedOutput()
+		err := probeNode(ctx, probeURL)
+		ctxErr := ctx.Err()
 		cancel()
 		if err == nil {
 			return
 		}
-		last = out
+		lastErr, lastCtxErr = err, ctxErr
 		time.Sleep(300 * time.Millisecond)
 	}
 	logTail, _ := os.ReadFile(logPath)
-	t.Fatalf("node %s did not start: %s\n%s", addr, last, tail(string(logTail), 2000))
+	t.Fatalf("node %s did not start: last query error: %v; context error: %v\n%s",
+		addr, lastErr, lastCtxErr, tail(string(logTail), 2000))
+}
+
+// nodeProbeURL builds the root connection URL for the readiness probe. In
+// secure mode it uses the CA and root client certificate from the --certs-dir
+// entry in extra. Encoding the query keeps any certificate path intact.
+func nodeProbeURL(addr string, insecure bool, extra []string) (string, error) {
+	q := url.Values{}
+	if insecure {
+		q.Set("sslmode", "disable")
+	} else {
+		certs := ""
+		for _, e := range extra {
+			if strings.HasPrefix(e, "--certs-dir=") {
+				certs = strings.TrimPrefix(e, "--certs-dir=")
+			}
+		}
+		if certs == "" {
+			return "", fmt.Errorf("secure node %s needs a --certs-dir= argument", addr)
+		}
+		q.Set("sslmode", "verify-full")
+		q.Set("sslrootcert", filepath.Join(certs, "ca.crt"))
+		q.Set("sslcert", filepath.Join(certs, "client.root.crt"))
+		q.Set("sslkey", filepath.Join(certs, "client.root.key"))
+	}
+	u := url.URL{
+		Scheme:   "postgresql",
+		User:     url.User("root"),
+		Host:     addr,
+		Path:     "/defaultdb",
+		RawQuery: q.Encode(),
+	}
+	return u.String(), nil
+}
+
+// probeNode runs SELECT 1 in this process. Starting a cockroach sql process for
+// each try can use up the whole timeout on a busy machine.
+func probeNode(ctx context.Context, connURL string) error {
+	conn, err := pgx.Connect(ctx, connURL)
+	if err != nil {
+		return fmt.Errorf("connect: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	var one int
+	if err := conn.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
+		return fmt.Errorf("SELECT 1: %w", err)
+	}
+	return nil
 }
 
 func sql(t *testing.T, bin, addr string, insecure bool, q string) {

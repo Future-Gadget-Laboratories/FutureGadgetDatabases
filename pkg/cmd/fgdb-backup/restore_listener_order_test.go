@@ -177,18 +177,25 @@ func planReleasesListener(t *testing.T, fx appBackup) {
 
 func copyIgnoresWildcard(t *testing.T, fx appBackup) {
 	t.Helper()
-	// COPY does not serve files, so a wildcard bind is not a restore error.
-	// This is a restore into an empty target. The database has to be dropped
-	// first because CREATE DATABASE of a name that already exists aborts the
-	// transaction that in-place COPY uses.
+	// COPY does not serve files, so a wildcard bind is not the error. COPY
+	// itself is refused, and the live rows and schema stay in place.
+	for _, extra := range [][]string{nil, {"--force=in-place"}, {"--force"}, {"--plan", "--force=in-place"}} {
+		args := append([]string{
+			"--url", fx.dbURL, "--src", fx.src, "--load=copy", "--serve-addr", "0.0.0.0:1",
+		}, extra...)
+		code, text := runQuiet(t, func() int { return cmdRestore(args) })
+		if code != 2 || missingAny(text, "BYTES", "STRING COLLATE", "--load=import") || strings.Contains(text, "--serve-advertise") {
+			t.Fatalf("copy %v exit %d\n%s", extra, code, text)
+		}
+		assertLiveTarget(t, fx)
+	}
+	// Restore into an empty target with the supported loader.
 	sql(t, fx.bin, fx.addr, true, `DROP DATABASE app CASCADE`)
 	code, text := runQuiet(t, func() int {
-		return cmdRestore([]string{
-			"--url", fx.dbURL, "--src", fx.src, "--load=copy", "--serve-addr", "0.0.0.0:1",
-		})
+		return cmdRestore([]string{"--url", fx.dbURL, "--src", fx.src, "--load=import"})
 	})
 	if code != 0 {
-		t.Fatalf("copy exit %d\n%s", code, text)
+		t.Fatalf("import exit %d\n%s", code, text)
 	}
 	assertSentinel(t, fx)
 }

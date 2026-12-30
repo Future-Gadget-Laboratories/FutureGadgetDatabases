@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -107,13 +108,43 @@ INSERT INTO shop.public.arr VALUES
 	dest := filepath.Join(base, "backups")
 	runTool(t, tool, "backup", "--json", "--url", srcURL, "--dest", dest, "--database", "shop", "--name", "arr")
 	src := filepath.Join(dest, "arr", "latest")
+	if out, err := runToolErr(tool, "restore", "--json", "--url", dstURL, "--src", src, "--load=copy"); err == nil {
+		t.Fatalf("--load=copy was accepted\n%s", out)
+	}
+	left := sqlOut(t, bin, dstAddr, true, `SELECT count(*) AS n FROM [SHOW DATABASES] WHERE database_name = 'shop';`)
+	if !strings.Contains(left, "0") {
+		t.Fatalf("refused --load=copy created the database:\n%s", left)
+	}
+	runTool(t, tool, "restore", "--json", "--url", dstURL, "--src", src, "--load=import")
 	for _, load := range []string{"import", "copy"} {
-		sql(t, bin, dstAddr, true, `DROP DATABASE IF EXISTS shop CASCADE;`)
-		runTool(t, tool, "restore", "--json", "--url", dstURL, "--src", src, "--load="+load)
+		if load == "copy" {
+			sql(t, bin, dstAddr, true, `TRUNCATE shop.public.arr;`)
+			copyRowsDirectly(t, dstURL, src)
+		}
 		got := strings.TrimSpace(sqlOut(t, bin, dstAddr, true, `SELECT id, nums::STRING, words::STRING FROM shop.public.arr ORDER BY id;`))
 		if got != want {
 			t.Fatalf("--load=%s\nwant:\n%s\ngot:\n%s", load, want, got)
 		}
+	}
+}
+
+// copyRowsDirectly runs the COPY loader below the command line, which refuses
+// --load=copy. It keeps the array rewrite covered while the loader is unused.
+func copyRowsDirectly(t *testing.T, dbURL, src string) {
+	t.Helper()
+	ctx := context.Background()
+	loc, err := parseLocation(src, "", "", "", "", "auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := openRestoreBundle(ctx, RestoreOptions{Location: loc, Src: loc.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := mustConnect(t, ctx, dbURL)
+	defer db.Close(ctx)
+	if _, err := loadSelected(ctx, db, bundle, map[string]bool{"shop": true}, RestoreOptions{Load: "copy"}, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 
