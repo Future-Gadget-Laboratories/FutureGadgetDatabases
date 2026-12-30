@@ -89,3 +89,15 @@
     }
   }
 }
+
+:global([data-theme="dark"]) .box-highlight .sql-highlight {
+  color: $colors--neutral-7;
+
+  span {
+    color: $colors--neutral-7;
+  }
+
+  :global(.hljs-keyword) {
+    color: $colors--functional-purple-2;
+  }
+}

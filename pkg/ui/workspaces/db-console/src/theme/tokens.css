@@ -238,3 +238,99 @@
 [data-theme="dark"] .ant-tooltip:not(.preset-black):not(.Chip--tooltip) .ant-tooltip-inner {
   color: var(--fgdb-color-neutral-0);
 }
+
+[data-theme="dark"] path[fill="#190F33"] {
+  fill: var(--fgdb-color-neutral-8);
+}
+
+[data-theme="dark"] :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--fgdb-color-title);
+}
+
+[data-theme="dark"] .crl-input {
+  color: var(--fgdb-color-primary-text);
+}
+
+[data-theme="dark"] .crl-input::placeholder,
+[data-theme="dark"] .ant-input::placeholder {
+  color: var(--fgdb-color-placeholder);
+  opacity: 1;
+}
+
+[data-theme="dark"] .ant-select-selection,
+[data-theme="dark"] .ant-input,
+[data-theme="dark"] .ant-time-picker-input,
+[data-theme="dark"] .ant-calendar-input,
+[data-theme="dark"] .ant-time-picker-panel-input {
+  background-color: var(--fgdb-color-neutral-0);
+  color: var(--fgdb-color-primary-text);
+  border-color: var(--fgdb-color-neutral-4);
+}
+
+[data-theme="dark"] .ant-select-arrow,
+[data-theme="dark"] .ant-calendar-picker-icon,
+[data-theme="dark"] .ant-time-picker-icon {
+  color: var(--fgdb-color-secondary-text);
+}
+
+[data-theme="dark"] .ant-select-dropdown,
+[data-theme="dark"] .ant-calendar,
+[data-theme="dark"] .ant-time-picker-panel-inner {
+  background-color: var(--fgdb-color-neutral-0);
+  color: var(--fgdb-color-primary-text);
+}
+
+[data-theme="dark"] .ant-select-dropdown-menu-item,
+[data-theme="dark"] .ant-calendar-date,
+[data-theme="dark"] .ant-calendar-header a,
+[data-theme="dark"] .ant-time-picker-panel-select li {
+  color: var(--fgdb-color-primary-text);
+}
+
+[data-theme="dark"] .ant-select-dropdown-menu-item:hover,
+[data-theme="dark"] .ant-select-dropdown-menu-item-active,
+[data-theme="dark"] .ant-select-dropdown-menu-item-selected,
+[data-theme="dark"] .ant-calendar-date:hover,
+[data-theme="dark"] .ant-time-picker-panel-select li:hover,
+[data-theme="dark"] .ant-time-picker-panel-select li.ant-time-picker-panel-select-option-selected {
+  background-color: var(--fgdb-color-neutral-2);
+}
+
+[data-theme="dark"] .range-table__cell--header,
+[data-theme="dark"] .nodes-table__cell--header,
+[data-theme="dark"] .network-table__cell--header,
+[data-theme="dark"] .allocator-table__row--header,
+[data-theme="dark"] .allocator-table__cell--header {
+  color: var(--fgdb-color-neutral-8);
+}
+
+[data-theme="dark"] .range-table__cell--raftstate-leader,
+[data-theme="dark"] .range-table__cell--lease-holder,
+[data-theme="dark"] .range-table__cell--local-replica {
+  color: var(--fgdb-color-primary-green-3);
+}
+
+[data-theme="dark"] .range-table__cell--raftstate-follower,
+[data-theme="dark"] .range-table__cell--lease-follower,
+[data-theme="dark"] .range-table__cell--global-range {
+  color: var(--fgdb-color-link);
+}
+
+[data-theme="dark"] .range-table__cell--raftstate-unknown,
+[data-theme="dark"] .range-table__cell--different-from-leader-warning {
+  color: var(--fgdb-color-alert);
+}
+
+[data-theme="dark"] .range-table__cell--raftstate-candidate,
+[data-theme="dark"] .range-table__cell--raftstate-precandidate,
+[data-theme="dark"] .range-table__cell--warning {
+  color: var(--fgdb-color-warning);
+}
+
+[data-theme="dark"] .ant-calendar-disabled-cell .ant-calendar-date,
+[data-theme="dark"] .ant-calendar-last-month-cell .ant-calendar-date,
+[data-theme="dark"] .ant-calendar-next-month-cell .ant-calendar-date,
+[data-theme="dark"] .ant-time-picker-panel-select li[disabled] {
+  color: var(--fgdb-color-disabled);
+  background-color: var(--fgdb-color-neutral-1);
+}

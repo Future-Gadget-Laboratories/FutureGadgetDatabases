@@ -60,13 +60,13 @@
 
 .crl-button--type-primary {
   background-color: $colors--primary-purple-3;
-  color: $colors--white;
-  @include icon-color($colors--white);
+  color: #ffffff;
+  @include icon-color(#ffffff);
   border: solid 1px $colors--primary-purple-3;
 
   &:hover {
-    color: $colors--white;
-    @include icon-color($colors--white);
+    color: #ffffff;
+    @include icon-color(#ffffff);
   }
 
   &:active {
@@ -81,8 +81,8 @@
   &.crl-button--disabled {
     border: solid 1px $colors--primary-purple-2;
     background: $colors--primary-purple-2;
-    color: $colors--white;
-    @include icon-color($colors--white);
+    color: #ffffff;
+    @include icon-color(#ffffff);
     pointer-events: none;
     cursor: default;
   }

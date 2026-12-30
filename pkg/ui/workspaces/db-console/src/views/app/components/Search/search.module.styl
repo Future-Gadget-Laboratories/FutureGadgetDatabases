@@ -64,3 +64,6 @@
     :global(.ant-input)
       &:not(:first-child)
         padding-right 40px
+
+:global([data-theme="dark"]) ._search-form :global(.ant-input)::placeholder
+  color var(--fgdb-color-primary-text)
