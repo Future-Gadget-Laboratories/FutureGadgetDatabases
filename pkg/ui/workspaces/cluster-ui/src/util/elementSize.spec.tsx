@@ -65,9 +65,8 @@ const setRect = (width: number, height: number): void => {
 };
 
 const latestObserver = (): FakeResizeObserver => {
-  const observer = FakeResizeObserver.instances[
-    FakeResizeObserver.instances.length - 1
-  ];
+  const observer =
+    FakeResizeObserver.instances[FakeResizeObserver.instances.length - 1];
   if (observer === undefined) {
     throw new Error("no ResizeObserver was created");
   }

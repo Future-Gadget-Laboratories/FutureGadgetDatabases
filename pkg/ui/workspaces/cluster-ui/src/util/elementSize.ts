@@ -99,9 +99,7 @@ export const observeElementSize = (
  * @param ref ref attached to the element to measure
  * @returns the latest non-zero size, or null if none has been measured yet
  */
-export const useElementSize = (
-  ref: RefObject<Element>,
-): ElementSize | null => {
+export const useElementSize = (ref: RefObject<Element>): ElementSize | null => {
   const [size, setSize] = useState<ElementSize | null>(null);
 
   useEffect(() => {
