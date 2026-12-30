@@ -1,0 +1,27 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "bank",
+    testonly = True,
+    srcs = ["bank.go"],
+    importpath = "github.com/cockroachdb/cockroach/pkg/fgdbtest/invariants/bank",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//pkg/fgdbtest/labels",
+        "//pkg/fgdbtest/third_party/porcupine",
+    ],
+)
+
+go_test(
+    name = "bank_test",
+    testonly = True,
+    srcs = [
+        "bank_test.go",
+        "memory_test.go",
+    ],
+    embed = [":bank"],
+    deps = [
+        "//pkg/fgdbtest/labels",
+        "//pkg/fgdbtest/third_party/porcupine",
+    ],
+)
