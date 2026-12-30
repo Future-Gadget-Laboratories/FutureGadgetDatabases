@@ -318,13 +318,19 @@ func (b *ConstraintBuilder) Build(
 		// If a single constant value was found, project it in the input
 		// and use it as an equality column.
 		if ok && len(foundVals) == 1 {
-			idxColType := b.md.ColumnMeta(idxCol).Type
+			// Use the type of the constant, not the type of the index column.
+			// Execution may cast a projected value to the type of its column,
+			// and a cast to a type with a limited width, precision, or scale
+			// can change the value. The lookup would then find rows that do not
+			// satisfy the original filter, which is removed from the ON
+			// condition below.
+			constType := foundVals[0].ResolvedType()
 			constColID := b.md.AddColumn(
 				fmt.Sprintf("lookup_join_const_col_@%d", idxCol),
-				idxColType,
+				constType,
 			)
 			inputProjections = append(inputProjections, b.f.ConstructProjectionsItem(
-				b.f.ConstructConstVal(foundVals[0], idxColType),
+				b.f.ConstructConstVal(foundVals[0], constType),
 				constColID,
 			))
 			allLookupFilters = append(allLookupFilters, b.allFilters[allIdx])

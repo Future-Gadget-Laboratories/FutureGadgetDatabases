@@ -1576,3 +1576,105 @@ query I
 SELECT count(v) FROM l_101823 LEFT LOOKUP JOIN r_101823 ON a = u AND b = v;
 ----
 1
+
+# Regression tests for PAR-202. A lookup join must not coerce a constant that
+# constrains an index column to the width, precision, or scale of the column. No
+# stored value can equal a constant that does not fit in the column.
+statement ok
+CREATE TABLE par202_l (k INT PRIMARY KEY);
+INSERT INTO par202_l VALUES (1);
+CREATE TABLE par202_r (
+  id INT PRIMARY KEY,
+  k INT,
+  c CHAR(3),
+  v VARCHAR(3),
+  b BIT(3),
+  vb VARBIT(3),
+  d DECIMAL(10, 2),
+  s STRING,
+  INDEX c_idx (c, k),
+  INDEX v_idx (v, k),
+  INDEX b_idx (b, k),
+  INDEX vb_idx (vb, k),
+  INDEX d_idx (d, k),
+  INDEX s_idx (s, k),
+  INDEX k_v_idx (k, v)
+);
+INSERT INTO par202_r VALUES (1, 1, 'abc', 'abc', B'101', B'101', 1.23, 'abc');
+
+query IT
+SELECT l.k, r.c FROM par202_l l INNER LOOKUP JOIN par202_r@c_idx r ON r.k = l.k AND r.c = 'abcdef'
+----
+
+query IT
+SELECT l.k, r.v FROM par202_l l INNER LOOKUP JOIN par202_r@v_idx r ON r.k = l.k AND r.v = 'abcdef'
+----
+
+query IT
+SELECT l.k, r.b FROM par202_l l INNER LOOKUP JOIN par202_r@b_idx r ON r.k = l.k AND r.b = B'101111'
+----
+
+query IT
+SELECT l.k, r.vb FROM par202_l l INNER LOOKUP JOIN par202_r@vb_idx r ON r.k = l.k AND r.vb = B'101111'
+----
+
+query IR
+SELECT l.k, r.d FROM par202_l l INNER LOOKUP JOIN par202_r@d_idx r ON r.k = l.k AND r.d = 1.234
+----
+
+# A constant that exceeds the precision of the column must not cause an error.
+query IR
+SELECT l.k, r.d FROM par202_l l INNER LOOKUP JOIN par202_r@d_idx r ON r.k = l.k AND r.d = 123456789012.5
+----
+
+# The constant column does not need to be the first index column.
+query IT
+SELECT l.k, r.v FROM par202_l l INNER LOOKUP JOIN par202_r@k_v_idx r ON r.k = l.k AND r.v = 'abcdef'
+----
+
+# A left join must null-extend the input row.
+query IT
+SELECT l.k, r.v FROM par202_l l LEFT LOOKUP JOIN par202_r@v_idx r ON r.k = l.k AND r.v = 'abcdef'
+----
+1  NULL
+
+# Constants that fit in the column still match.
+query ITTTTRT
+SELECT l.k, c.c, v.v, b.b, vb.vb, d.d, s.s
+FROM par202_l l
+INNER LOOKUP JOIN par202_r@c_idx c ON c.k = l.k AND c.c = 'abc'
+INNER LOOKUP JOIN par202_r@v_idx v ON v.k = l.k AND v.v = 'abc'
+INNER LOOKUP JOIN par202_r@b_idx b ON b.k = l.k AND b.b = B'101'
+INNER LOOKUP JOIN par202_r@vb_idx vb ON vb.k = l.k AND vb.vb = B'101'
+INNER LOOKUP JOIN par202_r@d_idx d ON d.k = l.k AND d.d = 1.23
+INNER LOOKUP JOIN par202_r@s_idx s ON s.k = l.k AND s.s = 'abc'
+----
+1  abc  abc  101  101  1.23  abc
+
+# A decimal constant with a different scale but an equal value still matches.
+query IR
+SELECT l.k, r.d FROM par202_l l INNER LOOKUP JOIN par202_r@d_idx r ON r.k = l.k AND r.d = 1.23000
+----
+1  1.23
+
+# A column without a width limit is not affected.
+query IT
+SELECT l.k, r.s FROM par202_l l INNER LOOKUP JOIN par202_r@s_idx r ON r.k = l.k AND r.s = 'abcdef'
+----
+
+# A constant derived for a computed column is the value stored in that column,
+# so an explicit narrowing cast in the computed expression is still applied.
+statement ok
+CREATE TABLE par202_comp (
+  id INT PRIMARY KEY,
+  k INT,
+  s STRING,
+  v VARCHAR(3) NOT NULL AS (s::VARCHAR(3)) STORED,
+  INDEX v_idx (v, k) STORING (s)
+);
+INSERT INTO par202_comp (id, k, s) VALUES (1, 1, 'abcdef')
+
+query ITT
+SELECT l.k, r.s, r.v FROM par202_l l INNER LOOKUP JOIN par202_comp@v_idx r ON r.k = l.k AND r.s = 'abcdef'
+----
+1  abcdef  abc
