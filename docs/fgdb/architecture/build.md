@@ -19,7 +19,7 @@ Scripts:
 | `build/deploy-oss/Dockerfile` | The image. |
 | `.github/workflows/fgdb-oss-release.yml` | Runs the scripts above. A tag push matching `v*-oss` or `v*-fgdb.*` publishes. A manual `workflow_dispatch` publishes only when its publish input is enabled. For a `v*-fgdb.*` tag, the git tag is the release name. Ordinary pushes and pull requests do not build. |
 
-`./dev build oss` is the workstation wrapper documented in [../getting-started.md](../getting-started.md). The release script does not call `./dev`. The comment in `build-oss.sh` says `./dev` on a clean tree wants `dev doctor`, and that command rewrites `.bazelrc.user`.
+`./dev build` is the workstation wrapper and builds `//pkg/cmd/fgdb:fgdb`; `./dev build oss` remains a legacy alias for the CCL-free `cockroach-oss` target. The release script does not call `./dev`. The comment in `build-oss.sh` says `./dev` on a clean tree wants `dev doctor`, and that command rewrites `.bazelrc.user`.
 
 ## Bazel
 
@@ -40,17 +40,13 @@ bazel build //pkg/cmd/cockroach-oss:cockroach-oss //c-deps:libgeos
 
 It does not build `//pkg/cmd/cockroach`. `.bazelrc` sets `--symlink_prefix=_bazel/`, so the binary is read from `_bazel/bin/pkg/cmd/cockroach-oss/cockroach-oss_/cockroach-oss` and copied to `./cockroach-oss`.
 
-### What `cockroach-oss` links
+### What the full FGDb binary links
 
-`pkg/cmd/cockroach-oss/BUILD.bazel`:
-
-- `go_binary` name `cockroach-oss`
-- library deps: `//pkg/cli`, `//pkg/ui/distoss`
-- `disallowed_imports_test` with prefixes `pkg/ccl`, `pkg/ui/distccl`, and `pkg/fgdbtest`
+`pkg/cmd/fgdb/BUILD.bazel` calls the shared `pkg/fgdb/fgdbmain` launcher. The `cockroach` and `cockroach-oss` labels call the same launcher, and retain their outputs for compatibility. `cockroach-short` links `pkg/cli` plus `pkg/fgdb/all` without a UI bundle. Each entry point has a disallowed-import test for the CCL packages, CCL UI workspace, and test harness.
 
 `//pkg/ui/distoss` embeds a tar of the OSS DB Console (`pkg/ui/distoss/distoss.go`, `//go:embed assets.tar.gz`). Building the binary builds the UI. There is no separate webpack step in this script.
 
-`pkg/build/info.go` sets `Distribution = "OSS"`. A CCL init hook is what changes that string in the other binary. Nothing in `cockroach-oss`'s `main` does.
+`pkg/build/info.go` sets `Distribution = "FGDb"` for the primary binary and its legacy aliases. License reporting remains `OSS`.
 
 ### libgeos
 
@@ -65,14 +61,14 @@ The release `.bazelrc.user` does not enable `force_build_cdeps`. `build-oss.sh` 
 
 Two checks, and they look at different things.
 
-**1. Import graph.** `bazel test //pkg/cmd/cockroach-oss:cockroach-oss_disallowed_imports_test` fails if the `cockroach-oss` target's transitive imports include `pkg/ccl`, `pkg/ui/distccl`, or `pkg/fgdbtest`. This is the rule in `pkg/cmd/cockroach-oss/BUILD.bazel`. It does not open the finished binary.
+**1. Import graph.** Each full and short executable has a disallowed-import test for `pkg/ccl`, `pkg/ui/distccl`, the DB Console CCL workspace, and `pkg/fgdbtest`. The release test label `//pkg/cmd/cockroach-oss:cockroach-oss_disallowed_imports_test` remains stable.
 
 **2. The file that will be packaged.** `verify-oss-binary.sh` requires:
 
 - a 64-bit x86-64 ELF
 - `nm -a` does not match `cockroach/pkg/ccl/` or `cockroach/pkg/ui/distccl`
 - `strings -a` does not contain `github.com/cockroachdb/cockroach/pkg/ccl/` or `.../pkg/ui/distccl`
-- `version` output has a `Distribution:` line containing `OSS` and not `CCL`
+- the P1a verifier accepts exact `Distribution:` values `OSS` or `FGDb`; the P1 artifact acceptance requires `FGDb`
 - `Build Type:` contains `release`
 - `Go Version:` contains the expected Go string
 
@@ -127,7 +123,7 @@ flowchart TD
 
 ## Gotchas
 
-- **`./dev build` with no target builds `//pkg/cmd/cockroach`.** That binary blank-imports `pkg/ccl`. [../license.md](../license.md) says not to ship it. `build-oss.sh` deletes a staged file named `cockroach` in the source tree so it cannot be picked up by mistake. The tarball's `cockroach` is a renamed `cockroach-oss`, created later by the packaging script.
+- **`./dev build` with no target builds `//pkg/cmd/fgdb:fgdb`.** It stages `bin/fgdb` and refreshes the workspace `cockroach` compatibility path. The `cockroach` and `cockroach-oss` labels are equivalent CCL-free entry points. Release packaging keeps the established `cockroach-oss` build target and packaged `cockroach` filename.
 - **`strings` and `nm` are required.** `verify-oss-binary.sh` exits if binutils is missing. A green Bazel build is not the check that the workflow publishes.
 - **The UI bundle is inside the Go binary.** You do not copy `pkg/ui/distoss` into the image separately. `distccl` must not be in the binary. The console will simply lack the CCL screens.
 - **libgeos is easy to forget** because Bazel does not link it into `cockroach-oss`. A container that copies only the binary will start, and the first spatial function will return `geos: this operation is not available` ([geo.md](geo.md)).

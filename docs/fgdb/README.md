@@ -9,7 +9,7 @@ These pages describe FutureGadgetDatabases. The product brief that you can paste
 | --- | --- |
 | [PROJECT.md](PROJECT.md) | Short description of the project |
 | [using-fgdb.md](using-fgdb.md) | Feature status and common database tasks |
-| [getting-started.md](getting-started.md) | Build `cockroach-oss`, run one node, run three nodes, create a table |
+| [getting-started.md](getting-started.md) | Build `fgdb`, run one node, run three nodes, create a table |
 | [testing.md](testing.md) | Run the suite locally, and what a run does not prove yet |
 | [architecture.md](architecture.md) | SQL, ranges, copies, and what a crash means |
 | [architecture/README.md](architecture/README.md) | Code map: statement flow, subsystems, CCL boundaries |
@@ -21,11 +21,12 @@ These pages describe FutureGadgetDatabases. The product brief that you can paste
 | [backup.md](backup.md) | Logical backup and restore to a directory or S3 |
 | [backup-config.md](backup-config.md) | Backup configuration file and flags |
 | [contributing.md](contributing.md) | A first evening on the project |
-| [CODING-RULES.md](CODING-RULES.md) | Proposed coding rules and feature PR checklist |
+| [CODING-RULES.md](CODING-RULES.md) | Coding rules and feature PR checklist |
 | [features/README.md](features/README.md) | Feature documentation index and template |
 | [security.md](security.md) | How to report a vulnerability |
 | [roadmap.md](roadmap.md) | v23.2.15 pin, FGDb-by-default program, cleanroom work, then naming |
 | [spec/PAR-300-enterprise-default.md](spec/PAR-300-enterprise-default.md) | FGDb-by-default decisions, phase gates and test plan |
+| [spec/PAR-301-default-binary-fgdb.md](spec/PAR-301-default-binary-fgdb.md) | Default FGDb binary, legacy aliases, metadata, and acceptance evidence |
 | [ccl-retirement.md](ccl-retirement.md) | CCL retirement inventory and FGDb disposition |
 | [parity/PAR-300-ccl-rebuilds.md](parity/PAR-300-ccl-rebuilds.md) | Planned cleanroom rebuild gaps |
 | [parity/README.md](parity/README.md) | FGDb parity index and maintained registers |

@@ -1,0 +1,27 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
+load("//pkg/testutils:buildutil/buildutil.bzl", "disallowed_imports_test")
+
+go_library(
+    name = "fgdb_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/cockroachdb/cockroach/pkg/cmd/fgdb",
+    visibility = ["//visibility:private"],
+    deps = ["//pkg/fgdb/fgdbmain"],
+)
+
+go_binary(
+    name = "fgdb",
+    embed = [":fgdb_lib"],
+    visibility = ["//visibility:public"],
+)
+
+disallowed_imports_test(
+    "fgdb_lib",
+    disallowed_list = [],
+    disallowed_prefixes = [
+        "pkg/ccl",
+        "pkg/ui/distccl",
+        "pkg/ui/workspaces/db-console/ccl",
+        "pkg/fgdbtest",
+    ],
+)

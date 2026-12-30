@@ -32,6 +32,7 @@ const (
 	crossFlag          = "cross"
 	cockroachTargetOss = "//pkg/cmd/cockroach-oss:cockroach-oss"
 	cockroachTarget    = "//pkg/cmd/cockroach:cockroach"
+	fgdbTarget         = "//pkg/cmd/fgdb:fgdb"
 	nogoDisableFlag    = "--//build/toolchains:nogo_disable_flag"
 	geosTarget         = "//c-deps:libgeos"
 	devTarget          = "//pkg/cmd/dev:dev"
@@ -58,7 +59,8 @@ func makeBuildCmd(runE func(cmd *cobra.Command, args []string) error) *cobra.Com
 		),
 		// TODO(irfansharif): Flesh out the example usage patterns.
 		Example: `
-	dev build cockroach
+	dev build
+	dev build fgdb
 	dev build cockroach-{short,oss}
 	dev build {opt,exec}gen`,
 		Args: cobra.MinimumNArgs(0),
@@ -80,6 +82,7 @@ var buildTargetMapping = map[string]string{
 	"buildifier":           "@com_github_bazelbuild_buildtools//buildifier:buildifier",
 	"buildozer":            "@com_github_bazelbuild_buildtools//buildozer:buildozer",
 	"cockroach":            cockroachTarget,
+	"fgdb":                 fgdbTarget,
 	"cockroach-sql":        "//pkg/cmd/cockroach-sql:cockroach-sql",
 	"cockroach-oss":        cockroachTargetOss,
 	"cockroach-short":      "//pkg/cmd/cockroach-short:cockroach-short",
@@ -325,9 +328,12 @@ func (d *dev) stageArtifacts(
 		binaryPath := filepath.Join(bazelBin, bazelutil.OutputOfBinaryRule(target.fullName, runtime.GOOS == "windows"))
 		base := targetToBinBasename(target.fullName)
 		var copyPaths []string
-		// Binaries beginning with the string "cockroach" go right at
-		// the top of the workspace; others go in the `bin` directory.
-		if strings.HasPrefix(base, "cockroach") {
+		// Legacy cockroach binaries go at the workspace root. The primary
+		// binary lives in bin/fgdb and refreshes the compatibility path.
+		if base == "fgdb" {
+			copyPaths = append(copyPaths, filepath.Join(workspace, "bin", base))
+			copyPaths = append(copyPaths, filepath.Join(workspace, "cockroach"))
+		} else if strings.HasPrefix(base, "cockroach") {
 			copyPaths = append(copyPaths, filepath.Join(workspace, base))
 			if strings.HasPrefix(base, "cockroach-short") {
 				copyPaths = append(copyPaths, filepath.Join(workspace, "cockroach"))
@@ -388,8 +394,8 @@ func (d *dev) getBasicBuildArgs(
 	ctx context.Context, targets []string,
 ) (args []string, buildTargets []buildTarget, _ error) {
 	if len(targets) == 0 {
-		// Default to building the cockroach binary.
-		targets = append(targets, "cockroach")
+		// Default to building the primary FGDb binary.
+		targets = append(targets, "fgdb")
 	}
 
 	args = append(args, "build")

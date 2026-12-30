@@ -38,9 +38,9 @@ Other files in the tree use MIT, BSD, and the notices under [licenses/](../../li
 
 CCL code does not become Apache-2.0. In this tree the CCL program code is under `pkg/ccl`. The CCL admin UI bundle is `pkg/ui/distccl`. The open-source UI bundle is `pkg/ui/distoss`.
 
-The `cockroach-oss` package links `pkg/ui/distoss` and does not link `pkg/ccl`. A test on that target, `disallowed_imports_test`, rejects imports of `pkg/ccl` and `pkg/ui/distccl`.
+The `fgdb` binary is the primary full binary. Its shared launcher links `pkg/ui/distoss` and FGDb registrations without linking `pkg/ccl`. The `cockroach` and `cockroach-oss` targets remain equivalent aliases, and all four entry points have disallowed-import checks.
 
-The official binary and the official Docker Hub image `cockroachdb/cockroach:v23.2.15` include CCL code. They are the wrong artifact when you need a build made only from the converted core plus the other open-source components that binary links. Use `cockroach-oss` from this project.
+The official binary and the official Docker Hub image `cockroachdb/cockroach:v23.2.15` include CCL code. They are the wrong artifact when you need a build made only from the converted core plus the other open-source components that binary links. Use `fgdb` from this project. The `cockroach` and `cockroach-oss` names are compatibility aliases.
 
 `licenses/CCL.txt` inside a release tarball is the license text copied from the source tree. It is not the CCL program code. The file `OSS-BUILD.txt` in that tarball says the same thing. See [RELEASING.md](RELEASING.md).
 
@@ -48,8 +48,8 @@ The official binary and the official Docker Hub image `cockroachdb/cockroach:v23
 
 | Do this | Leave this out |
 | --- | --- |
-| `./dev build oss` or `./dev build oss geos` | `./dev build` with no target, which builds `//pkg/cmd/cockroach` |
-| Bazel target `//pkg/cmd/cockroach-oss:cockroach-oss` | A binary whose `version` output does not say `Distribution: OSS` |
+| `./dev build` or `./dev build fgdb` | No binary that links `pkg/ccl` |
+| Bazel target `//pkg/cmd/fgdb:fgdb` | A binary whose `version` output does not say `Distribution: FGDb` |
 | Source at tag v23.2.15, plus Future Gadget Laboratories docs and release tooling | Patches from v23.2.16 or any CSL tag |
 | The GHCR image built by this repo's release workflow, pinned by digest | `cockroachdb/cockroach` from Docker Hub, including tag `v23.2.15` and floating tags such as `latest-v23.2` |
 

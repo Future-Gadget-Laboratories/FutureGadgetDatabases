@@ -186,30 +186,30 @@ exec
 dev ui e2e
 ----
 bazel info workspace --color=no
-bazel info workspace --color=no
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests install
-bazel build //pkg/cmd/cockroach:cockroach
+bazel build //pkg/cmd/fgdb:fgdb
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests exec cypress install
+bazel info bazel-bin --color=no
 crdb-checkout/pkg/ui/workspaces/e2e-tests/build/start-crdb-then.sh pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests cy:run
 
 exec
 dev ui e2e ./foo/bar
 ----
 bazel info workspace --color=no
-bazel info workspace --color=no
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests install
-bazel build //pkg/cmd/cockroach:cockroach
+bazel build //pkg/cmd/fgdb:fgdb
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests exec cypress install
+bazel info bazel-bin --color=no
 crdb-checkout/pkg/ui/workspaces/e2e-tests/build/start-crdb-then.sh pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests cy:run ./foo/bar
 
 exec
 dev ui e2e --headed
 ----
 bazel info workspace --color=no
-bazel info workspace --color=no
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests install
-bazel build //pkg/cmd/cockroach:cockroach
+bazel build //pkg/cmd/fgdb:fgdb
 pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests exec cypress install
+bazel info bazel-bin --color=no
 crdb-checkout/pkg/ui/workspaces/e2e-tests/build/start-crdb-then.sh pnpm --dir crdb-checkout/pkg/ui/workspaces/e2e-tests cy:debug
 
 exec

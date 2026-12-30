@@ -3,16 +3,16 @@
 
 # pkg/server and pkg/cli
 
-`pkg/cli` is the cobra front end (`cockroach start`, `cockroach sql`, `cockroach node`, …). `pkg/server` is the process that actually runs: RPC, HTTP, the KV node, and the SQL server. `cockroach-oss` is a one-file `main` that calls `cli.Main` and blank-imports the OSS UI bundle.
+`pkg/cli` is the Cobra front end (`fgdb start`, `fgdb sql`, `fgdb node`, …). `pkg/server` runs RPC, HTTP, the KV node, and the SQL server. `fgdb` is the primary full binary; `cockroach` and `cockroach-oss` are equivalent legacy entry points.
 
 ```go
-// pkg/cmd/cockroach-oss/main.go
+// pkg/cmd/fgdb/main.go
 func main() {
-    cli.Main()
+    fgdbmain.Main()
 }
 ```
 
-The import beside it is `pkg/ui/distoss`. The full binary's `main` (`pkg/cmd/cockroach/main.go`) instead blank-imports `pkg/ccl`, `pkg/ccl/cliccl`, and `pkg/ui/distccl`. Release builds do not use that `main`.
+The primary binary calls the shared `pkg/fgdb/fgdbmain` launcher, which includes the OSS UI and binary-level FGDb registrations. The two full legacy binaries call the same launcher. `cockroach-short` calls the CLI with FGDb registrations and leaves out the UI bundle.
 
 ## Purpose
 
@@ -123,4 +123,4 @@ Status data for `cockroach node status` is the status gRPC service (`pkg/server/
 - **Minimum store size, when you set one,** is `10 * 64 << 20` bytes, 640 MiB (`pkg/base/store_spec.go`). An on-disk store with no `size=` has no byte cap in the spec. In-memory stores must set a size.
 - **File descriptors.** `pkg/server/config.go` records a minimum of 256 network FDs and recommends 5000. A laptop that hits "too many open files" is hitting this, not Raft.
 - **License enforcer.** `pkg/server/license/enforcer.go` starts disabled unless `COCKROACH_ENABLE_LICENSE_ENFORCER=true` (`getInitialIsDisabledValue`). This tree has no license key. Leave the enforcer off. The messages it would emit ("No license installed…", "License expired…") are real code, and they are not on the default path.
-- **`cockroach version` prints `Distribution: OSS`** because `pkg/build/info.go` sets `Distribution = "OSS"` and nothing in this binary overwrites it. A CCL `init` hook is what changes the string in the other binary.
+- **`fgdb version` and both full legacy aliases print `Distribution: FGDb`.** `LicenseType` remains `OSS`.

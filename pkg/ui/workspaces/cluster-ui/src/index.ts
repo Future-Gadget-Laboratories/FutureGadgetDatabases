@@ -49,6 +49,7 @@ export * from "./transactionDetails";
 export * from "./text";
 export * from "./tracez";
 export { util, api };
+export { observeElementSize } from "./util/elementSize";
 export * from "./sessions";
 export * from "./timeScaleDropdown";
 export * from "./activeExecutions";

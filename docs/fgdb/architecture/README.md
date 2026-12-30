@@ -7,7 +7,7 @@
 
 This directory is a map of the open-source tree so later fixes have somewhere to start. The short crash picture for a three-node lab is still [../architecture.md](../architecture.md). This directory is the longer one: how a SQL statement becomes bytes on disk, which package owns which step, and what the CCL-free binary leaves out.
 
-The database binary this project ships is `cockroach-oss` (`//pkg/cmd/cockroach-oss:cockroach-oss`), plus `libgeos`. The `v23.2.15-fgdb.1` archive also includes the separate `fgdb-backup` SQL client; the earlier `v23.2.15-oss` archive does not. Both releases, with checksums and image digests, are recorded in [releases.md](../releases.md). Packaging and release tags are described in [build.md](build.md). `pkg/ccl` is present in the git tree and is not linked into that binary. See [BOUNDARIES.md](BOUNDARIES.md).
+The primary database binary is `fgdb` (`//pkg/cmd/fgdb:fgdb`), plus `libgeos`. The `cockroach` and `cockroach-oss` labels remain equivalent compatibility entry points. The `v23.2.15-fgdb.1` archive also includes the separate `fgdb-backup` SQL client; the earlier `v23.2.15-oss` archive does not. Both releases, with checksums and image digests, are recorded in [releases.md](../releases.md). Packaging and release tags are described in [build.md](build.md). `pkg/ccl` is present in the git tree and is not linked into that binary. See [BOUNDARIES.md](BOUNDARIES.md).
 
 Upstream write-ups that are still worth reading, without copying them here:
 
@@ -40,7 +40,7 @@ Things this pass could not confirm are in [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md)
 
 ## The pieces
 
-A node is one `cockroach-oss` process and its store directory (default path `cockroach-data`, `DefaultStorePath` in `pkg/server/config.go`). Every node can accept SQL. The node you connect to is the **gateway** for that connection. It plans the statement and sends KV batches to the nodes that hold the rows. Those nodes are often not the gateway.
+A node is one `fgdb` process and its store directory (default path `cockroach-data`, `DefaultStorePath` in `pkg/server/config.go`). Every node can accept SQL. The node you connect to is the **gateway** for that connection. It plans the statement and sends KV batches to the nodes that hold the rows. Those nodes are often not the gateway.
 
 The data is one sorted map of keys. The map is cut into **ranges**. Each range is a Raft group: a few copies of the same key slice, on different stores. The default zone asks for 3 copies, and tries to keep a range between 128 MiB and 512 MiB (`DefaultZoneConfig` in `pkg/config/zonepb/zone.go`). The system ranges (meta, liveness, and the system database) ask for 5 copies (`DefaultSystemZoneConfig`). A 3-node lab cannot meet 5, which is why those ranges look under-replicated until you change the zone. That is already spelled out in [../architecture.md](../architecture.md).
 
@@ -263,4 +263,4 @@ flowchart LR
   geo -.->|"dlopen at runtime"| libgeos["libgeos.so"]
 ```
 
-`pkg/ccl` is not on this graph. `//pkg/cmd/cockroach-oss` depends on `//pkg/cli` and `//pkg/ui/distoss` only (`pkg/cmd/cockroach-oss/BUILD.bazel`). The full `//pkg/cmd/cockroach` binary blank-imports `pkg/ccl` from its `main.go`. This project does not build that target for release. The build diagram is in [build.md](build.md).
+`pkg/ccl` is not on this graph. `//pkg/cmd/fgdb` links the shared FGDb launcher and `//pkg/ui/distoss`; the two full `cockroach` labels use the same launcher. All four entry points are checked to exclude `pkg/ccl` and the CCL UI. The build diagram is in [build.md](build.md).

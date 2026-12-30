@@ -62,6 +62,25 @@ func TestCheckVersion(t *testing.T) {
 		require.Equal(t, "false", last.Internal)
 	})
 
+	t.Run("diagnostics-build-distribution", func(t *testing.T) {
+		r := diagutils.NewServer()
+		defer r.Close()
+		url := r.URL()
+		s := serverutils.StartServerOnly(t, base.TestServerArgs{
+			Knobs: base.TestingKnobs{
+				Server: &server.TestingKnobs{
+					DiagnosticsTestingKnobs: diagnostics.TestingKnobs{
+						OverrideReportingURL: &url,
+					},
+				},
+			},
+		})
+		defer s.Stopper().Stop(ctx)
+		s.DiagnosticsReporter().(*diagnostics.Reporter).ReportDiagnostics(ctx)
+		require.Equal(t, 1, r.NumRequests())
+		require.Equal(t, "FGDb", r.LastRequestData().Env.Build.Distribution)
+	})
+
 	t.Run("npe", func(t *testing.T) {
 		// Ensure nil, which happens when an empty env override URL is used, does not
 		// cause a crash.

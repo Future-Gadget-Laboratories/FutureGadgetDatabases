@@ -6,7 +6,7 @@ This is a short description of who accepts changes. It is not a corporate charte
 
 Future Gadget Laboratories maintains `Future-Gadget-Laboratories/FutureGadgetDatabases`. People with write access on that GitHub repository are the maintainers. They review pull requests, apply labels, and moderate under [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
-Vincent (Crdb Steward) owns the direction of this database line: the version pin, the CCL-free build, and what the project ships.
+Crdb Steward owns the direction of this database line: the version pin, the CCL-free build, and what the project ships.
 
 **CCL** means the CockroachDB Community License. The binary this project ships is built without CCL code.
 
