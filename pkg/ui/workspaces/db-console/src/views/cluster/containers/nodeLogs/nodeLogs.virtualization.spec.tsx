@@ -5,9 +5,9 @@
 // You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
 
 // This spec pins the virtualization audit for the unpaginated SortedTable call
-// sites in db-console. Node logs rows can span several lines (the message is a
-// multi-line <pre>), so the node logs table must stay unvirtualized. Fixed-row
-// height virtualization is only safe for single-line rows.
+// sites in db-console. Node logs adopted variable-height virtualization, since
+// its messages are multi-line and fixed-row heights would be wrong. Events,
+// cluster settings and statement diagnostics history remain unvirtualized.
 //
 // The events and cluster settings views are rendered and their actual
 // SortedTable props and DOM are inspected. The statement diagnostics history
@@ -276,7 +276,7 @@ function jsxOpeningTags(source: string, name: string): string[] {
   }
 }
 
-describe("node logs SortedTable is not virtualized", () => {
+describe("node logs SortedTable uses variable-height virtualization", () => {
   it("requests logs and nodes on mount", () => {
     const { wrapper, refreshLogs, refreshNodes } = mountLogs();
     expect(refreshNodes).toHaveBeenCalledTimes(1);
@@ -284,38 +284,54 @@ describe("node logs SortedTable is not virtualized", () => {
     wrapper.unmount();
   });
 
-  it("renders every log row with no spacers and no fixed-height viewport", () => {
+  it("passes virtualized and virtualizedVariableHeight to SortedTable", () => {
     const { wrapper } = mountLogs();
-    expect(wrapper.find("tbody tr")).toHaveLength(ENTRY_COUNT);
-    expect(wrapper.find("[data-virtual-spacer]")).toHaveLength(0);
+    const table = wrapper.find(SortedTable);
+    expect(table).toHaveLength(1);
+    expect(table.prop("virtualized")).toBe(true);
+    expect(table.prop("virtualizedVariableHeight")).toBe(true);
+    wrapper.unmount();
+  });
 
-    // Locate the SortedTable wrapper structurally: it is the direct parent of
+  it("renders a window of rows with an after spacer when entries exceed the viewport", () => {
+    const { wrapper } = mountLogs();
+    // Rows are rendered only for the window; the rest is covered by spacers.
+    const renderedRows = wrapper
+      .find("tbody tr")
+      .hostNodes()
+      .not("[data-virtual-spacer]");
+    expect(renderedRows.length).toBeGreaterThan(0);
+    expect(renderedRows.length).toBeLessThan(ENTRY_COUNT);
+    // The window starts at the top, so only the after spacer exists.
+    const before = wrapper.find('[data-virtual-spacer="before"]').hostNodes();
+    const after = wrapper.find('[data-virtual-spacer="after"]').hostNodes();
+    expect(before).toHaveLength(0);
+    expect(after).toHaveLength(1);
+
+    // Locate the SortedTable viewport structurally: it is the direct parent of
     // the rendered <table>. CSS-module class names are hashed in the built
     // cluster-ui bundle, so they cannot be selected on here.
     const table = wrapper.find("table").hostNodes();
     expect(table).toHaveLength(1);
     const node = table.getDOMNode().parentElement as HTMLDivElement;
     expect(node.tagName).toBe("DIV");
-    expect(node.querySelectorAll("tbody tr")).toHaveLength(ENTRY_COUNT);
-    expect(node.hasAttribute("style")).toBe(false);
-    expect(node.hasAttribute("tabindex")).toBe(false);
+    expect(node.style.height).toBe("600px");
+    expect(node.getAttribute("tabindex")).toBe("0");
     wrapper.unmount();
   });
 
-  it("renders each message in a pre, keeping multi-line messages intact", () => {
+  it("renders each rendered message in a pre, keeping multi-line messages intact", () => {
     const { wrapper } = mountLogs();
+    const renderedRows = wrapper
+      .find("tbody tr")
+      .hostNodes()
+      .not("[data-virtual-spacer]");
+    // The first entry is always in the first window, so its multi-line
+    // message is rendered.
     const messages = wrapper.find("pre.logs-table__message").hostNodes();
-    expect(messages).toHaveLength(ENTRY_COUNT);
+    expect(messages).toHaveLength(renderedRows.length);
     expect(messages.first().text()).toBe(MULTI_LINE_MESSAGE);
     expect(messages.first().text()).toContain("\n");
-    wrapper.unmount();
-  });
-
-  it("does not pass the virtualized prop to SortedTable", () => {
-    const { wrapper } = mountLogs();
-    const table = wrapper.find(SortedTable);
-    expect(table).toHaveLength(1);
-    expect(table.prop("virtualized")).toBeFalsy();
     wrapper.unmount();
   });
 });
@@ -413,7 +429,6 @@ describe("other unpaginated call sites do not reference virtualized (secondary s
       name: "statementDiagnosticsHistory",
       file: "../../../reports/containers/statementDiagnosticsHistory/index.tsx",
     },
-    { name: "nodeLogs", file: "./index.tsx" },
   ];
 
   auditedSources.forEach(({ name, file }) => {
