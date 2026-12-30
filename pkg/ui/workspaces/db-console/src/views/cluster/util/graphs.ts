@@ -11,8 +11,7 @@
 import React from "react";
 import _ from "lodash";
 import * as protos from "src/js/protos";
-import { AxisDomain } from "@cockroachlabs/cluster-ui";
-import { observeElementSize } from "@cockroachlabs/cluster-ui/src/util/elementSize";
+import { AxisDomain, observeElementSize } from "@cockroachlabs/cluster-ui";
 
 import {
   AxisProps,
@@ -198,9 +197,12 @@ function responsiveWidthPlugin(height: number) {
     hooks: {
       ready: [
         (u: uPlot) => {
-          stopObserving = observeElementSize(
-            u.root.parentElement,
-            ({ width }) => u.setSize({ width, height }),
+          const container = u.root.parentElement;
+          if (container === null) {
+            return;
+          }
+          stopObserving = observeElementSize(container, ({ width }) =>
+            u.setSize({ width, height }),
           );
         },
       ],

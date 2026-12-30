@@ -14,6 +14,10 @@ import { getBarChartOpts } from "./bars";
 
 type Rect = { width: number; height: number };
 
+// uPlot types hooks as either a single hook or a list of hooks.
+const firstHook = <T>(hook: T | T[] | undefined): T =>
+  Array.isArray(hook) ? hook[0] : (hook as T);
+
 const axisDomain = {
   extent: [0, 1],
   ticks: [],
@@ -43,8 +47,7 @@ describe("getBarChartOpts chart sizing", () => {
     } as unknown as uPlot & { setSize: jest.Mock });
 
   // responsiveWidthPlugin is added after the tooltip plugin.
-  const sizingPlugin = (opts: Options) =>
-    opts.plugins[opts.plugins.length - 1];
+  const sizingPlugin = (opts: Options) => opts.plugins[opts.plugins.length - 1];
 
   beforeEach(() => {
     rect = { width: 640, height: 300 };
@@ -52,12 +55,10 @@ describe("getBarChartOpts chart sizing", () => {
     jest
       .spyOn(container, "getBoundingClientRect")
       .mockImplementation(() => rect as DOMRect);
-    jest
-      .spyOn(window, "requestAnimationFrame")
-      .mockImplementation(callback => {
-        callback(0);
-        return 0;
-      });
+    jest.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
+      callback(0);
+      return 0;
+    });
     jest
       .spyOn(window, "cancelAnimationFrame")
       .mockImplementation(() => undefined);
@@ -71,7 +72,7 @@ describe("getBarChartOpts chart sizing", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin(buildOpts());
 
-    plugin.hooks.ready[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
 
     expect(plot.setSize).toHaveBeenCalledWith({ width: 640, height: 300 });
   });
@@ -79,7 +80,7 @@ describe("getBarChartOpts chart sizing", () => {
   it("resizes the chart when the container resizes", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin(buildOpts());
-    plugin.hooks.ready[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
 
     rect = { width: 800, height: 300 };
     window.dispatchEvent(new Event("resize"));
@@ -91,7 +92,7 @@ describe("getBarChartOpts chart sizing", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin(buildOpts({ height: 200 }));
 
-    plugin.hooks.ready[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
 
     expect(plot.setSize).toHaveBeenCalledWith({ width: 640, height: 200 });
   });
@@ -99,8 +100,8 @@ describe("getBarChartOpts chart sizing", () => {
   it("stops resizing the chart once it is destroyed", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin(buildOpts());
-    plugin.hooks.ready[0](plot as unknown as uPlot);
-    plugin.hooks.destroy[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
+    firstHook(plugin.hooks.destroy)(plot as unknown as uPlot);
 
     rect = { width: 800, height: 300 };
     window.dispatchEvent(new Event("resize"));
@@ -113,7 +114,7 @@ describe("getBarChartOpts chart sizing", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin(buildOpts());
 
-    plugin.hooks.ready[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
 
     expect(plot.setSize).not.toHaveBeenCalled();
   });

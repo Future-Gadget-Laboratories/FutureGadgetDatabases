@@ -8,15 +8,16 @@
 // by the Apache License, Version 2.0, included in the file
 // licenses/APL.txt.
 
-import {
-  AxisDomain,
-  ComputeByteAxisDomain,
-} from "@cockroachlabs/cluster-ui";
+import { AxisDomain, ComputeByteAxisDomain } from "@cockroachlabs/cluster-ui";
 import uPlot from "uplot";
 import * as protos from "src/js/protos";
 import { configureUPlotLineChart } from "src/views/cluster/util/graphs";
 
 type AxisElement = Parameters<typeof configureUPlotLineChart>[1];
+
+// uPlot types hooks as either a single hook or a list of hooks.
+const firstHook = <T>(hook: T | T[] | undefined): T =>
+  Array.isArray(hook) ? hook[0] : (hook as T);
 
 describe("ComputeByteAxisDomain", () => {
   it("should compute an IEC-based domain", () => {
@@ -89,12 +90,10 @@ describe("configureUPlotLineChart chart sizing", () => {
     jest
       .spyOn(container, "getBoundingClientRect")
       .mockImplementation(() => ({ width, height: 300 } as DOMRect));
-    jest
-      .spyOn(window, "requestAnimationFrame")
-      .mockImplementation(callback => {
-        callback(0);
-        return 0;
-      });
+    jest.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
+      callback(0);
+      return 0;
+    });
     jest
       .spyOn(window, "cancelAnimationFrame")
       .mockImplementation(() => undefined);
@@ -106,14 +105,14 @@ describe("configureUPlotLineChart chart sizing", () => {
 
   it("sizes the chart to its container when it is ready", () => {
     const plot = fakePlot();
-    sizingPlugin().hooks.ready[0](plot as unknown as uPlot);
+    firstHook(sizingPlugin().hooks.ready)(plot as unknown as uPlot);
 
     expect(plot.setSize).toHaveBeenCalledWith({ width: 640, height: 300 });
   });
 
   it("resizes the chart when the container resizes", () => {
     const plot = fakePlot();
-    sizingPlugin().hooks.ready[0](plot as unknown as uPlot);
+    firstHook(sizingPlugin().hooks.ready)(plot as unknown as uPlot);
 
     width = 800;
     window.dispatchEvent(new Event("resize"));
@@ -124,8 +123,8 @@ describe("configureUPlotLineChart chart sizing", () => {
   it("stops resizing the chart once it is destroyed", () => {
     const plot = fakePlot();
     const plugin = sizingPlugin();
-    plugin.hooks.ready[0](plot as unknown as uPlot);
-    plugin.hooks.destroy[0](plot as unknown as uPlot);
+    firstHook(plugin.hooks.ready)(plot as unknown as uPlot);
+    firstHook(plugin.hooks.destroy)(plot as unknown as uPlot);
 
     width = 800;
     window.dispatchEvent(new Event("resize"));
@@ -136,7 +135,7 @@ describe("configureUPlotLineChart chart sizing", () => {
   it("does not size the chart while its container has no width", () => {
     width = 0;
     const plot = fakePlot();
-    sizingPlugin().hooks.ready[0](plot as unknown as uPlot);
+    firstHook(sizingPlugin().hooks.ready)(plot as unknown as uPlot);
 
     expect(plot.setSize).not.toHaveBeenCalled();
   });

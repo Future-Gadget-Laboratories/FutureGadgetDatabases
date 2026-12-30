@@ -147,9 +147,12 @@ function responsiveWidthPlugin(height: number) {
     hooks: {
       ready: [
         (u: uPlot) => {
-          stopObserving = observeElementSize(
-            u.root.parentElement,
-            ({ width }) => u.setSize({ width, height }),
+          const container = u.root.parentElement;
+          if (container === null) {
+            return;
+          }
+          stopObserving = observeElementSize(container, ({ width }) =>
+            u.setSize({ width, height }),
           );
         },
       ],
