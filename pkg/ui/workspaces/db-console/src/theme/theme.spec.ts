@@ -189,31 +189,6 @@ describe("theme", () => {
     expect(getActivePreference()).toBe("dark");
   });
 
-  it("removes the media listener with the method that added it", () => {
-    const calls: string[] = [];
-    const legacyListeners = new Set<MediaListener>();
-    const legacy = {
-      matches: false,
-      addListener: (listener: MediaListener) => {
-        calls.push("add");
-        legacyListeners.add(listener);
-      },
-      removeListener: (listener: MediaListener) => {
-        calls.push("remove");
-        legacyListeners.delete(listener);
-      },
-    };
-    window.matchMedia = jest.fn(
-      () => legacy,
-    ) as unknown as typeof window.matchMedia;
-    stop = initTheme();
-    expect(calls).toEqual(["add"]);
-    stop();
-    stop = null;
-    expect(calls).toEqual(["add", "remove"]);
-    expect(legacyListeners.size).toBe(0);
-  });
-
   it("toggles between light and dark and saves the explicit choice", () => {
     expect(toggleTheme()).toBe("dark");
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");

@@ -81,9 +81,9 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
   safely(() => {
     const root = document.documentElement;
     if (theme === "dark") {
-      root.setAttribute("data-theme", "dark");
+      root.dataset.theme = "dark";
     } else {
-      root.removeAttribute("data-theme");
+      delete root.dataset.theme;
     }
   }, undefined);
   listeners.forEach(listener => listener(theme));
@@ -149,10 +149,6 @@ export function initTheme(): () => void {
       media.addEventListener("change", onSystemChange);
       unregisterMedia = () =>
         media.removeEventListener("change", onSystemChange);
-    } else if (media && typeof media.addListener === "function") {
-      // Older Safari only supports the deprecated API.
-      media.addListener(onSystemChange);
-      unregisterMedia = () => media.removeListener(onSystemChange);
     }
   }, undefined);
 
