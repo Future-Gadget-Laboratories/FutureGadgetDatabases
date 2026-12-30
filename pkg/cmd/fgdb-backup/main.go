@@ -63,16 +63,18 @@ func usage() {
 Exit status:
   0  the command finished
   1  the command started, then failed
-  2  the command line is wrong
+  2  the command line is wrong, or restore was given --load=copy
   4  restore --plan refused the restore. A real restore that is refused exits 1.
 
 Use --json to print one JSON object on stdout. Progress lines go to stderr.
 
-Restore load mode: --load=import (IMPORT INTO) is the default. --load=copy has
-known bugs and is not safe: BYTES is stored as literal escaped text, STRING
-COLLATE columns are wrong, and --force=in-place with copy fails with 25P02.
+Restore load mode: --load=import (IMPORT INTO) is the default and the only
+loader that runs. --load=copy is refused: BYTES is stored as literal escaped
+text, STRING COLLATE columns are wrong, and --force=in-place with copy fails
+with 25P02.
 Backups taken before the CHAR(n)[] / BIT(n)[] IMPORT fix still carry a cast
-that cuts CHAR(n)[] values to one character; take a new backup.
+that cuts CHAR(n)[] values to one character; take a new backup. verify and
+restore print a warning for each column that may be affected.
 `)
 }
 
@@ -325,7 +327,7 @@ func cmdRestore(args []string) int {
 	fs.Var(&dbs, "database", "database to restore; repeat the flag or use commas. Default: every database in the backup")
 	var force forceModeFlag
 	fs.Var(&force, "force", "force a non-empty restore; swap by default, or use --force=in-place as a last resort")
-	load := fs.String("load", "import", "import (IMPORT INTO, the default) or copy (COPY FROM STDIN; known BYTES, collation and --force=in-place bugs, not safe)")
+	load := fs.String("load", "import", "import (IMPORT INTO). copy is refused: known BYTES, STRING COLLATE and --force=in-place bugs")
 	listen := fs.String(flagImportListen, defaultImportListen, "address the database dials when importing a local backup")
 	serveAddr := fs.String(flagServeAddr, "", "address the local import file server binds; used instead of --"+flagImportListen+" when set")
 	serveAdvertise := fs.String(flagServeAdvertise, "", "host or host:port the database nodes dial; required for an unspecified bind such as :8080, 0:8080, 0.0.0.0, or [::], including a hostname that resolves to one")
@@ -585,6 +587,9 @@ func reportPrune(removed []string, dryRun bool) {
 }
 
 func restoreStatus(err error) int {
+	if errors.Is(err, errCopyLoadRefused) {
+		return 2
+	}
 	var planErr *planRefusalError
 	if errors.As(err, &planErr) {
 		return 4
@@ -622,6 +627,9 @@ func emit(asJSON bool, v any, human bool) {
 		}
 	case VerifyResult:
 		fmt.Printf("verify complete\n  backup: %s\n  files: %d\n  tables: %d\n  rows: %d\n", t.Backup, t.Files, t.Tables, t.Rows)
+		for _, w := range t.Warnings {
+			fmt.Printf("  warning: %s\n", w)
+		}
 	case ListResult:
 		fmt.Printf("latest: %s\n", t.Latest)
 		for _, ts := range t.Timestamps {

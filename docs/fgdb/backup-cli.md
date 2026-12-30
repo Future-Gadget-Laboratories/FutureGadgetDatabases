@@ -26,12 +26,18 @@ fgdb-backup prune   --url "$URL" --name name --keep 1
 | --- | --- |
 | 0 | The command finished. |
 | 1 | The command started, then failed. `fail()` returns 1. That includes a bad config file, a bad value such as `--s3-import-auth=maybe`, a refused unlock, a failed prune, a TLS mismatch or bad certificate, a refused or failed import bind, and a restore preflight refusal without `--plan`. |
-| 2 | The command line is wrong. Missing required flags, a flag Go could not parse, and `--force in-place` with a space are exit 2. |
+| 2 | The command line is wrong. Missing required flags, a flag Go could not parse, `--force in-place` with a space, and `restore --load=copy` (with or without `--plan`) are exit 2. |
 | 4 | `--plan` was set and the preflight refused. A served-import listener or wildcard that the plan rejects is also exit 4. The cluster is unchanged. |
 
 `restore` returns these statuses from `restoreStatus`. Other commands return 1 from `fail()` and 2 from flag parsing. The usage text printed by the binary lists 0, 1, 2, and 4.
 
-> **Warning: restore load mode.** `--load=import` (`IMPORT INTO`) is the default and the supported loader. `--load=copy` has known bugs and is not safe for restores: `BYTES` values are stored as their literal escaped text, `STRING COLLATE` columns are not restored correctly, and `--force=in-place` with `--load=copy` fails with SQLSTATE 25P02. A known `IMPORT` corruption bug is fixed: backup wrote array columns whose element type has a width with a cast that dropped the width, so `IMPORT` cut `CHAR(n)[]` values to their first character and rejected `BIT(n)[]` with n > 1. The cast is in the backup files, so a backup taken before the fix still restores those columns wrong. Take a new backup of tables with `CHAR(n)[]` or `BIT(n)[]` columns, and check tables restored from older backups.
+> **Warning: restore load mode.** `--load=import` (`IMPORT INTO`) is the default and the supported loader. `--load=copy` is refused: the command exits 2 before it opens the backup or connects to the target, and `--plan` does the same. It has known bugs: `BYTES` values are stored as their literal escaped text, `STRING COLLATE` columns are not restored correctly, and `--force=in-place` with `--load=copy` fails with SQLSTATE 25P02. `v23.2.15-fgdb.1` still runs it, so do not use it there. A known `IMPORT` corruption bug is fixed: backup wrote array columns whose element type has a width with a cast that dropped the width, so `IMPORT` cut `CHAR(n)[]` values to their first character and rejected `BIT(n)[]` with n > 1. The cast is in the backup files, so a backup taken before the fix still restores those columns wrong. Take a new backup of tables with `CHAR(n)[]` or `BIT(n)[]` columns, and check tables restored from older backups. `verify` and `restore` print a warning for each column that may be affected.
+
+## Backups with old array casts
+
+`verify` and `restore` read the array casts in `manifest.json`. They warn about a column whose cast is `CHAR[]` or `BIT[]` with no width, in a table that has rows. The warning is on stderr for `restore`, in the human output, and under `warnings` with `--json`. `restore --plan` prints it too. It does not change the exit status.
+
+A backup taken before the array fix records that cast for every `CHAR(n)[]` and `BIT(n)[]` column. The manifest does not record the declared width, so an old backup of a `CHAR(1)[]` or `BIT(1)[]` column gets the warning although it restores correctly. That is why it is a warning and not a refusal. A backup taken after the fix records `CHAR(1)[]` or `bit(1)[]` for those columns and gets no warning. The exception is a column declared `BPCHAR[]`, which still records `CHAR[]`. `IMPORT` cuts its values to one character, so that warning is correct, and a new backup does not fix it.
 
 ## Restore when the database already exists
 
@@ -49,7 +55,7 @@ fgdb-backup restore --url "$URL" --src /backups/name/latest --force=in-place
 
 `--force` used alone is the swap path. `--force=in-place` is the drop path. Any other value is a bad flag and the process exits 2.
 
-With `--load=import`, the import listener is opened and checked before those drops. A refused wildcard, a bind failure, or a bad certificate exits 1 and leaves the existing rows and schema in place. `--load=copy` does not open that listener. The drops and the COPY load are one transaction.
+With `--load=import`, the import listener is opened and checked before those drops. A refused wildcard, a bind failure, or a bad certificate exits 1 and leaves the existing rows and schema in place. `--load=copy` is refused before either step.
 
 ## See the plan first
 
@@ -63,7 +69,7 @@ Exit 0 means the preflight accepted the restore. Exit 4 means it refused. `--pla
 
 ## Where the database fetches a local backup
 
-A local restore can serve the files over HTTP so `IMPORT` can read them. `--import-listen` defaults to `127.0.0.1:0`. `--serve-addr` replaces that bind. `--serve-advertise` is required when the bind listens on every interface, including a hostname that resolves to one. `--load=copy` and `--s3-import-auth=implicit` do not serve files.
+A local restore can serve the files over HTTP so `IMPORT` can read them. `--import-listen` defaults to `127.0.0.1:0`. `--serve-addr` replaces that bind. `--serve-advertise` is required when the bind listens on every interface, including a hostname that resolves to one. `--s3-import-auth=implicit` does not serve files.
 
 ```bash
 fgdb-backup restore --url "$URL" --src /backups/name/latest \

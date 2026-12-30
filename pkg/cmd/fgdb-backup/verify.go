@@ -55,7 +55,8 @@ func runVerify(ctx context.Context, loc Location, src string) (VerifyResult, err
 	res.Files = n
 	res.Tables = len(manifest.Tables)
 	res.Rows = rows
-	res.Warnings = manifest.Warnings
+	res.Warnings = append(res.Warnings, manifest.Warnings...)
+	res.Warnings = append(res.Warnings, oldArrayCastWarnings(manifest, nil)...)
 	return res, nil
 }
 

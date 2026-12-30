@@ -87,7 +87,7 @@ Defaults below are what you get with no YAML file.
 | `--src` | required. A timestamp directory, or a path ending in `/latest` |
 | `--database` | every database in the backup |
 | `--force` | unset. See below |
-| `--load` | `import` (`import` or `copy`) |
+| `--load` | `import`. `copy` is refused with exit 2 |
 | `--import-listen` | `127.0.0.1:0` |
 | `--serve-addr` | unset. When set, the file server binds this instead of `--import-listen` |
 | `--serve-advertise` | the bind address, when that address is a specific host |
@@ -175,8 +175,7 @@ foreign-key case above before it drops anything, and it does not use
 `CASCADE` on those object drops, so a table outside the backup is not emptied.
 Views are dropped in reverse creation order.
 
-With `--load=copy`, the in-place drops and the load are one transaction.
-`IMPORT INTO` cannot run inside that transaction. If an `IMPORT` restore
+`IMPORT INTO` cannot run in one transaction with the in-place drops. If a restore
 fails after the drops, the database can be left with the old objects gone
 and only some new objects created. The error and the plan say so.
 
@@ -288,8 +287,8 @@ first, checks the address it actually got, and closes that socket when it is
 unspecified and `--serve-advertise` is empty. That check runs before any
 object is dropped. An accepted listener stays open and is the socket used for
 the load. `--plan` reports the same check, does not start the file server,
-and does not change the cluster. `--load=copy` and `s3-import-auth: implicit`
-do not open this listener. A URL that contains one of those addresses points
+and does not change the cluster. `--s3-import-auth=implicit`
+does not open this listener. A URL that contains one of those addresses points
 each node at itself.
 
 ```bash
@@ -306,7 +305,11 @@ the other is refused before the restore starts. With both set, the URL is
 `https://`. A bad certificate file is reported before any object is dropped,
 not ignored. There is no flag that installs a CA on the database nodes. The
 nodes must already trust the certificate. If they cannot reach the server,
-rerun with `--load=copy`.
+bind it to an address they can reach with `--serve-addr` and
+`--serve-advertise`, and allow that port in the network policy. For a backup
+in S3, `--s3-import-auth=implicit` makes the nodes read S3 themselves and
+needs no file server. `--load=copy` is refused because it stores `BYTES` and
+`STRING COLLATE` columns wrong.
 
 If `IMPORT` fails, the error names the flag that chose the bind address:
 `--serve-addr` when you set it, otherwise `--import-listen`.
@@ -317,7 +320,7 @@ If `IMPORT` fails, the error names the flag that chose the bind address:
 | --- | --- |
 | 0 | The command finished. |
 | 1 | The command started, then failed. This includes a bad config file, a bad YAML value, a bad path or S3 location, a refused unlock, a failed prune, a TLS flag mismatch, and a refused wildcard bind. A real restore that the preflight refuses also exits 1. |
-| 2 | The command line is wrong: unknown command, bad flag syntax, missing required flags, or extra arguments. |
+| 2 | The command line is wrong: unknown command, bad flag syntax, missing required flags, extra arguments, or `restore --load=copy` (with or without `--plan`). |
 | 4 | Only `restore --plan`, when the preflight refuses. That includes a served-import listener or wildcard the plan rejects. `--plan` does not change the cluster. |
 
 ```bash
