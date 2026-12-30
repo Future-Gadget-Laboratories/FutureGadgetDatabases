@@ -89,6 +89,9 @@ func EncodeUpperBound(upperBound tree.Datum) ([]byte, error) {
 
 // decodeUpperBound decodes the upper-bound of a histogram bucket into a datum.
 func decodeUpperBound(typ *types.T, a *tree.DatumAlloc, upperBound []byte) (tree.Datum, error) {
+	if typ == nil {
+		return nil, errors.New("cannot decode histogram upper bound: missing column type")
+	}
 	var datum tree.Datum
 	var err error
 	if typ.Family() == types.TSQueryFamily {

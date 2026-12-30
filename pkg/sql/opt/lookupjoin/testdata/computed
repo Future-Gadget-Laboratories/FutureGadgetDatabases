@@ -120,3 +120,88 @@ input projections:
   v_eq = a + 10
 lookup expression:
   ((v_eq = v) AND (a = x)) AND (y > 0)
+
+# A computed column expression over a composite type can still be used to
+# synthesize a lookup column if it is not composite-sensitive.
+lookup-constraints left=(a decimal) right=(x decimal, v decimal not null as (x + 10) stored) index=(v, x)
+x = a
+----
+key cols:
+  v = v_eq
+  x = a
+input projections:
+  v_eq = a + 10
+
+# A cast to a string is not composite-sensitive if its input is not composite.
+lookup-constraints left=(a int) right=(x int, v string not null as (x::string) stored) index=(v, x)
+x = a
+----
+key cols:
+  v = v_eq
+  x = a
+input projections:
+  v_eq = a::STRING
+
+# Do not synthesize a lookup column from a composite-sensitive expression. Equal
+# values, like 2.0 and 2.00, can produce different computed values.
+lookup-constraints left=(a decimal) right=(x decimal, v string not null as (x::string) stored) index=(v, x)
+x = a
+----
+lookup join not possible
+
+# The same applies to virtual computed columns.
+lookup-constraints left=(a decimal) right=(x decimal, v string not null as (x::string) virtual) index=(v, x)
+x = a
+----
+lookup join not possible
+
+# The other index columns can still be used if they form a prefix of the index.
+lookup-constraints left=(a decimal) right=(x decimal, v string not null as (x::string) stored) index=(x, v)
+x = a
+----
+key cols:
+  x = a
+
+# Floats are composite because -0 and 0 are equal.
+lookup-constraints left=(a float) right=(x float, v string not null as (x::decimal::string) stored) index=(v)
+x = a
+----
+lookup join not possible
+
+# Collated strings are composite.
+lookup-constraints left=(a string collate en_u_ks_level1) right=(x string collate en_u_ks_level1, v string not null as (x::string) stored) index=(v)
+x = a
+----
+lookup join not possible
+
+# Arrays are composite if their elements are composite.
+lookup-constraints left=(a decimal[]) right=(x decimal[], v string not null as ((x[1])::string) stored) index=(v)
+x = a
+----
+lookup join not possible
+
+# JSON is composite because it can contain decimals.
+lookup-constraints left=(a jsonb) right=(x jsonb, v string not null as (x::string) stored) index=(v)
+x = a
+----
+lookup join not possible
+
+# Do not synthesize a lookup column when the types of the equality columns are
+# equivalent, but not identical.
+lookup-constraints left=(a oid) right=(x regclass, v string not null as (x::oid::string) stored) index=(v, x)
+x = a
+----
+lookup join not possible
+
+# The equality itself can still constrain the index.
+lookup-constraints left=(a oid) right=(x regclass, v string not null as (x::oid::string) stored) index=(x, v)
+x = a
+----
+key cols:
+  x = a
+
+# Types that differ only in width are not identical.
+lookup-constraints left=(a int4) right=(x int8, v int8 not null as (x + 10) stored) index=(v, x)
+x = a
+----
+lookup join not possible
