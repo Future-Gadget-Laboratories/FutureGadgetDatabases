@@ -108,8 +108,8 @@ type ConstraintBuilder struct {
 	// The columns on the left and right side of the join.
 	leftCols, rightCols opt.ColSet
 	// A map of columns in rightEq to their corresponding columns in leftEq.
-	// This is used to remap computed column expressions, and is only
-	// initialized if needed.
+	// Only pairs of columns with identical types are included. This is used to
+	// remap computed column expressions, and is only initialized if needed.
 	eqColMap opt.ColMap
 
 	// allFilters is a scratch slice that is used to combine all the filters
@@ -165,7 +165,18 @@ func (b *ConstraintBuilder) Build(
 	// Extract the equality columns from the ON and derived FK filters.
 	leftEq, rightEq, eqFilterOrds :=
 		memo.ExtractJoinEqualityColumnsWithFilterOrds(b.leftCols, b.rightCols, b.allFilters)
-	rightEqSet := rightEq.ToSet()
+
+	// Collect the right equality columns that can be replaced with their
+	// corresponding left columns in a computed column expression. The types must
+	// be identical, not just equivalent, because an expression can produce
+	// different results for equal values of different types (e.g., OID and
+	// REGCLASS).
+	var remappableRightEq opt.ColSet
+	for i := range rightEq {
+		if b.colsHaveIdenticalTypes(leftEq[i], rightEq[i]) {
+			remappableRightEq.Add(rightEq[i])
+		}
+	}
 
 	// Retrieve the inequality columns from the ON and derived FK filters.
 	var rightCmp opt.ColList
@@ -190,7 +201,7 @@ func (b *ConstraintBuilder) Build(
 	// columns, but it avoids unnecessary work in most cases.
 	firstIdxCol := b.table.IndexColumnID(index, 0)
 	if _, ok := rightEq.Find(firstIdxCol); !ok {
-		if _, ok := b.findComputedColJoinEquality(b.table, firstIdxCol, rightEqSet); !ok {
+		if _, ok := b.findComputedColJoinEquality(b.table, firstIdxCol, remappableRightEq); !ok {
 			if !HasJoinFilterConstants(b.allFilters, firstIdxCol, b.evalCtx) {
 				if _, ok := rightCmp.Find(firstIdxCol); !ok {
 					return Constraint{}, false
@@ -286,19 +297,21 @@ func (b *ConstraintBuilder) Build(
 		// and construct a Project expression that wraps the join's input
 		// below. See findComputedColJoinEquality for the requirements to
 		// synthesize a computed column equality constraint.
-		if expr, ok := b.findComputedColJoinEquality(b.table, idxCol, rightEqSet); ok {
+		if expr, ok := b.findComputedColJoinEquality(b.table, idxCol, remappableRightEq); ok {
 			colMeta := b.md.ColumnMeta(idxCol)
 			compEqCol := b.md.AddColumn(fmt.Sprintf("%s_eq", colMeta.Alias), colMeta.Type)
 
 			// Lazily initialize eqColMap.
 			if b.eqColMap.Empty() {
 				for i := range rightEq {
-					b.eqColMap.Set(int(rightEq[i]), int(leftEq[i]))
+					if b.colsHaveIdenticalTypes(leftEq[i], rightEq[i]) {
+						b.eqColMap.Set(int(rightEq[i]), int(leftEq[i]))
+					}
 				}
 			}
 
 			// Project the computed column expression, mapping all columns
-			// in rightEq to corresponding columns in leftEq.
+			// in remappableRightEq to corresponding columns in leftEq.
 			projection := b.f.ConstructProjectionsItem(b.f.RemapCols(expr, b.eqColMap), compEqCol)
 			inputProjections = append(inputProjections, projection)
 			addEqualityColumns(compEqCol, idxCol)
@@ -445,8 +458,10 @@ func (b *ConstraintBuilder) Build(
 //
 //  1. col is non-nullable.
 //  2. col is a computed column.
-//  3. Columns referenced in the computed expression are a subset of columns
-//     that already have equality constraints.
+//  3. Columns referenced in the computed expression are a subset of eqCols,
+//     the columns that already have equality constraints with input columns of
+//     identical types.
+//  4. The computed expression is not composite-sensitive.
 //
 // For example, consider the table and query:
 //
@@ -487,6 +502,30 @@ func (b *ConstraintBuilder) Build(
 //
 //	SELECT a, b FROM a JOIN b ON a = b AND (CASE WHEN a > 0 THEN NULL ELSE -1 END) = c
 //
+// Condition (4) is required because join equality is logical equality. If the
+// expression can produce different results for values that are equal but not
+// identical, then the value computed from the input column may not match the
+// value stored in the index. For example, consider the tables and query:
+//
+//	CREATE TABLE a (
+//	  a DECIMAL
+//	)
+//
+//	CREATE TABLE bc (
+//	  b DECIMAL,
+//	  c STRING NOT NULL AS (b::STRING) STORED
+//	)
+//
+//	SELECT a, b FROM a JOIN bc ON a = b
+//
+// The following is an invalid transformation: a row such as (a=2.0, b=2.00)
+// would no longer be returned because '2.0'='2.00' is false.
+//
+//	SELECT a, b FROM a JOIN bc ON a = b AND a::STRING = c
+//
+// Condition (3) requires identical types for a similar reason: equal values of
+// equivalent, but not identical, types can produce different results.
+//
 // TODO(mgartner): We can relax condition (1) to allow nullable columns if it
 // can be proven that the expression will never evaluate to NULL. We can use
 // memo.ExprIsNeverNull to determine this, passing both NOT NULL and equality
@@ -508,7 +547,15 @@ func (b *ConstraintBuilder) findComputedColJoinEquality(
 	if !sharedProps.OuterCols.SubsetOf(eqCols) {
 		return nil, false
 	}
+	if memo.CanBeCompositeSensitive(b.md, expr) {
+		return nil, false
+	}
 	return expr, true
+}
+
+// colsHaveIdenticalTypes returns true if the two columns have identical types.
+func (b *ConstraintBuilder) colsHaveIdenticalTypes(left, right opt.ColumnID) bool {
+	return b.md.ColumnMeta(left).Type.Identical(b.md.ColumnMeta(right).Type)
 }
 
 // findJoinVariableRangeFilters attempts to find inequality constraints for the
